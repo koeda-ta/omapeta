@@ -10,7 +10,7 @@
     const video = document.createElement("video")
     const keys = document.createElement("kbd")
     const button = document.createElement("button")
-    let wanted = !still, visible = false, clip
+    let wanted = !still, visible = false, clip, frame = 0
 
     video.muted = video.loop = video.playsInline = true
     video.preload = "none"
@@ -43,7 +43,8 @@
       const label = cue && now - cue[0] < .8 * speed ? cue[1] : ""
       if (label) keys.textContent = label
       keys.classList.toggle("on", !!label)
-      requestAnimationFrame(tick)
+      cancelAnimationFrame(frame)
+      frame = requestAnimationFrame(tick)
     }
     video.addEventListener("playing", () => { video.classList.add("ready"); tick() })
     button.onclick = () => { wanted = !wanted; update() }
