@@ -1,5 +1,7 @@
 # Omapeta
 
+![Omapeta の画面](preview.png)
+
 Omarchy 用のクリップボード履歴パネルです。コピーした文章や画像を探して、ペタッと貼れます。
 
 - **画像内の文字も検索**: スクリーンショットに写った文字で探せます
@@ -7,13 +9,21 @@ Omarchy 用のクリップボード履歴パネルです。コピーした文章
 - **まとめて貼り付け**: 選んだ順に貼ります。文章は改行でつなぎ、画像は 1 枚ずつ貼ります
 - **日本語入力に対応**: 検索欄で変換しながら入力できます
 
-## 使い方
+## 導入
 
-`omarchy-shell shell toggle koeda.omapeta` で開きます。キーに割り当てるには、`~/.config/hypr/bindings.lua` に次の行を加えます。
+Omarchy のプラグインは制限なしで動きます。入れる前にコードを確かめてください。
+
+```bash
+omarchy plugin add https://github.com/koeda-ta/omapeta.git --enable
+```
+
+`~/.config/hypr/bindings.lua` に次の行を加えると、`Super + Shift + V` で開きます。
 
 ```lua
 o.bind("SUPER + SHIFT + V", "Omapeta", { ipc = "koeda.omapeta.hold" })
 ```
+
+## 使い方
 
 片手で貼るには、`Super + Shift` を押したまま `V` を続けて押して選び、指を離します。1 回だけ押して離すと、貼り付けずに開いたままになります。
 
@@ -29,6 +39,20 @@ o.bind("SUPER + SHIFT + V", "Omapeta", { ipc = "koeda.omapeta.hold" })
 | `Esc` | 選択解除 → 検索を消す → 閉じる |
 
 文章と画像を混ぜて `Shift + Enter` でコピーした場合、クリップボードに残るのは最後のまとまりだけです。
+
+## 更新と削除
+
+更新した後は、新しいコードを読み込むために shell を再起動します。
+
+```bash
+omarchy plugin update koeda.omapeta && omarchy restart shell
+```
+
+削除するときは、`bindings.lua` に加えた行も消します。ピン留めした内容は `~/.local/state/omapeta/` に残るので、不要なら手で消してください。
+
+```bash
+omarchy plugin remove koeda.omapeta
+```
 
 ## 画像内の文字検索
 
@@ -62,6 +86,18 @@ node --test tests/entries.test.js
 ```bash
 python3 tests/test_omapeta.py
 ```
+
+## English
+
+Clipboard history panel for Omarchy: search (including text inside images, via Tesseract), pins, and multi-paste. The interface follows your Omarchy language (English and Japanese).
+
+Install with the command under 導入, add the key binding shown there, then:
+
+- `Super + Shift + V`: open. Keep holding `Super + Shift`, tap `V` to move, and release to paste
+- `Shift + ↑ ↓` or `Tab`: select several, `Enter`: paste, `Shift + Enter`: copy only
+- `Super + P`: pin, `Esc`: close
+
+It reads the history kept by Omarchy's own clipboard. Pins and recognized text are stored unencrypted, readable only by you, in `~/.local/state/omapeta/`. Nothing is sent over the network.
 
 ## ライセンス
 

@@ -6,6 +6,7 @@
   "author": "koeda",
   "license": "MIT",
   "description": "Clipboard history with pins, multi-paste and search inside images",
+  "preview": "preview.png",
   "kinds": ["overlay"],
   "keepLoaded": true,
   "entryPoints": { "overlay": "Omapeta.qml" }
