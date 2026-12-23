@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Omapeta｜Omarchy 用クリップボード履歴</title>
+<meta name="description" content="コピーした文章や画像を探して、ペタッと貼れる Omarchy 用のクリップボード履歴パネル。画像内の文字検索、ピン留め、まとめて貼り付けに対応。">
+<link rel="canonical" href="https://koeda-ta.github.io/omapeta/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Omapeta">
+<meta property="og:description" content="コピーしたものを、ペタッと貼る。Omarchy 用のクリップボード履歴パネル。">
+<meta property="og:url" content="https://koeda-ta.github.io/omapeta/">
+<meta property="og:image" content="https://koeda-ta.github.io/omapeta/preview.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='5' y='8' width='22' height='21' rx='2' fill='%23183a37'/%3E%3Crect x='9' y='3' width='14' height='9' fill='%23ffcf33' transform='rotate(-6 16 7)'/%3E%3C/svg%3E">
+<style>
+:root {
+  --page: #dfe8e4; --sheet: #f8faf9; --ink: #14302d; --soft: #4a625e; --line: #b7c8c2;
+  --tape: #ffcf33; --link: #0b5f55;
+  --gothic: "Hiragino Sans", "Noto Sans CJK JP", "Noto Sans JP", "Yu Gothic", sans-serif;
+  --mono: "JetBrainsMono Nerd Font", "JetBrains Mono", ui-monospace, "Noto Sans Mono CJK JP", monospace;
+  color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --page: #112220; --sheet: #1b312e; --ink: #e8f0ed; --soft: #a5bab4; --line: #37534e; --link: #8fdccb; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--ink); font: 1rem/1.85 var(--gothic); }
+.wrap { width: min(68rem, 100% - 2.5rem); margin-inline: auto; }
+a { color: var(--link); text-underline-offset: .2em; }
+:focus-visible { outline: 3px solid var(--tape); outline-offset: 3px; }
+h1, h2, h3 { line-height: 1.35; margin: 0; text-wrap: balance; word-break: auto-phrase; }
+h2 { font-size: 1.75rem; font-weight: 800; }
+p { margin: 0; }
+code, kbd { font-family: var(--mono); font-size: .9em; }
+kbd { display: inline-block; padding: 0 .45em; border: 1px solid var(--line); border-bottom-width: 3px; border-radius: 5px; background: var(--sheet); line-height: 1.6; white-space: nowrap; }
+
+header { padding-block: 1.25rem; display: flex; justify-content: space-between; align-items: center; }
+.name { font-weight: 800; font-size: 1.15rem; }
+.hero { padding-block: 2.5rem 2.75rem; }
+h1 { font-size: clamp(2.2rem, 8vw, 5.25rem); font-weight: 900; line-height: 1.15; }
+.stuck { display: inline-block; background: var(--tape); color: #14302d; padding: 0 .22em; transform: rotate(-2.5deg); margin-top: .1em; }
+.hero p { margin-top: 1.75rem; max-width: 36rem; font-size: 1.1rem; }
+.actions { margin-top: 1.75rem; display: flex; flex-wrap: wrap; gap: .75rem 1.5rem; align-items: center; }
+.button { background: var(--ink); color: var(--page); padding: .7rem 1.4rem; border-radius: 6px; font-weight: 700; text-decoration: none; }
+
+.demo { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 1.25rem; }
+.panel { background: #0f1416; color: #d3d9d7; border: 2px solid #cfd6d3; padding: 1rem; font-family: var(--mono), var(--gothic); display: flex; flex-direction: column; min-height: 27rem; }
+.search { width: 100%; background: none; border: 0; color: inherit; font: inherit; font-size: 1rem; padding: .4rem .25rem; }
+.search::placeholder { color: #98a29f; opacity: 1; }
+.rows { list-style: none; margin: .5rem 0 0; padding: 0; flex: 1; }
+.row { display: flex; align-items: center; min-height: 3rem; }
+.row.current { background: #263032; }
+.item { flex: 1; min-width: 0; display: flex; align-items: center; gap: .7rem; background: none; border: 0; color: inherit; font: inherit; font-size: .9rem; text-align: left; padding: .5rem .7rem; min-height: 3rem; cursor: pointer; }
+.item span.label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.thumb { flex: none; width: 2.6rem; height: 1.7rem; background: #fff; color: #222; font: 700 .42rem/1.3 sans-serif; padding: .2rem; overflow: hidden; }
+.badge { flex: none; margin-left: auto; min-width: 1.4rem; height: 1.4rem; border-radius: 1rem; background: #e9eeec; color: #0f1416; font-size: .75rem; font-weight: 700; display: grid; place-items: center; }
+.pin { flex: none; width: 2.75rem; height: 2.75rem; background: none; border: 0; cursor: pointer; color: #7f8b88; display: grid; place-items: center; }
+.pin[aria-pressed="true"] { color: var(--tape); }
+.pin svg { width: 1.05rem; height: 1.05rem; fill: currentColor; }
+.none { padding: 2.5rem .7rem; color: #a9b3b0; }
+.keys { font-size: .75rem; color: #98a29f; margin-top: .75rem; }
+
+.desk { background: var(--sheet); border: 1px solid var(--line); padding: 1rem 1.25rem 1.25rem; min-height: 14rem; display: flex; flex-direction: column; }
+.desk-head { display: flex; justify-content: space-between; align-items: center; font-weight: 700; }
+.desk button { font: inherit; font-size: .85rem; font-weight: 400; background: none; border: 0; color: var(--link); text-decoration: underline; cursor: pointer; padding: .5rem 0; }
+.bits { flex: 1; padding-top: .75rem; }
+.bit { position: relative; width: fit-content; max-width: 100%; margin: 0 0 1.4rem; padding: 1rem 1rem .7rem; background: #fff; color: #14302d; border: 1px solid #c9d5d1; white-space: pre-line; overflow-wrap: anywhere; font-size: .92rem; line-height: 1.65; }
+.bit::before { content: ""; position: absolute; top: -.6rem; left: 50%; width: 4rem; height: 1.1rem; margin-left: -2rem; background: var(--tape); opacity: .9; transform: rotate(-3deg); }
+.bit:nth-child(odd) { transform: rotate(-.8deg); } .bit:nth-child(even) { transform: rotate(.9deg); margin-left: 1rem; }
+.bit.pic { font-weight: 700; padding: 1.5rem 1.75rem 1.25rem; }
+.hint { color: var(--soft); }
+@media (prefers-reduced-motion: no-preference) {
+  .bit.new { animation: stick .18s cubic-bezier(.2, .8, .3, 1); }
+  @keyframes stick { from { opacity: 0; scale: 1.08; } }
+}
+.demo-note { margin-top: .9rem; color: var(--soft); font-size: .9rem; }
+
+section { padding-block: 4.5rem 0; }
+.feats { margin-top: 1.75rem; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2rem 3rem; }
+.feats h3 { font-size: 1.15rem; margin-bottom: .35rem; }
+.keytable { margin-top: 1.5rem; width: 100%; border-collapse: collapse; }
+.keytable th, .keytable td { text-align: left; font-weight: 400; padding: .7rem 1rem .7rem 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+.keytable th { width: 45%; }
+.steps { margin: 1.5rem 0 0; padding-left: 1.4rem; }
+.steps li { margin-bottom: 1.5rem; padding-left: .4rem; }
+.cmd { display: flex; align-items: stretch; margin-top: .6rem; background: #0f1416; color: #e3e9e7; }
+.cmd code { flex: 1; min-width: 0; overflow-x: auto; white-space: pre; padding: .85rem 1rem; font-size: .88rem; }
+.cmd button { flex: none; min-width: 6.5rem; border: 0; border-left: 1px solid #39464a; background: #1d2629; color: inherit; font: inherit; font-size: .85rem; cursor: pointer; }
+.know { margin: 1.25rem 0 0; padding-left: 1.2rem; max-width: 46rem; }
+.know li { margin-bottom: .5rem; }
+[lang="en"] p { max-width: 46rem; margin-top: 1rem; line-height: 1.65; }
+footer { margin-top: 5rem; padding-block: 1.75rem 2.5rem; border-top: 1px solid var(--line); font-size: .9rem; display: flex; flex-wrap: wrap; gap: .5rem 1.5rem; }
+@media (max-width: 46rem) {
+  .demo, .feats { grid-template-columns: minmax(0, 1fr); }
+  .panel { min-height: 0; }
+  section { padding-top: 3.5rem; }
+  .cmd button { min-width: 5rem; }
+}
+</style>
+</head>
+<body>
+<header class="wrap">
+  <span class="name">Omapeta</span>
+  <a href="https://github.com/koeda-ta/omapeta">GitHub</a>
+</header>
+
+<main class="wrap">
+  <div class="hero">
+    <h1>コピーしたものを、<br><span class="stuck">ペタッ</span>と貼る。</h1>
+    <p>Omapeta は、Omarchy 用のクリップボード履歴パネルです。前にコピーした文章や画像を探して、作業中のアプリに貼れます。</p>
+    <div class="actions">
+      <a class="button" href="#install">入れかたを見る</a>
+      <a href="#demo">下のパネルで試す</a>
+    </div>
+  </div>
+
+  <div class="demo" id="demo">
+    <div class="panel">
+      <input class="search" id="q" type="text" autocomplete="off" spellcheck="false" placeholder="履歴を検索（画像内の文字も）…" aria-label="サンプルの履歴を検索" aria-describedby="demo-note">
+      <ul class="rows" id="rows"></ul>
+      <p class="keys">↑↓ 移動　Shift+↑↓ 複数選択　Enter 貼り付け</p>
+    </div>
+    <div class="desk">
+      <div class="desk-head"><span>貼り付け先</span><button type="button" id="clear" hidden>すべてはがす</button></div>
+      <div class="bits" id="bits" aria-live="polite"></div>
+    </div>
+  </div>
+  <p class="demo-note" id="demo-note">サンプルの履歴です。「48213」と打つと、画像に写った番号で見つかります。あなたのクリップボードは読みません。</p>
+
+  <section>
+    <h2>できること</h2>
+    <div class="feats">
+      <div><h3>画像の中の文字で探す</h3><p>スクリーンショットに写った文字も検索できます。読み取りは PC の中だけで行います。</p></div>
+      <div><h3>よく使うものをピン留め</h3><p>先頭に固定します。元の履歴が消えても残ります。</p></div>
+      <div><h3>まとめて貼る</h3><p>選んだ順に貼ります。文章は改行でつなぎ、画像は 1 枚ずつ貼ります。</p></div>
+      <div><h3>片手で選んで貼る</h3><p><kbd>Super + Shift</kbd> を押したまま <kbd>V</kbd> で選び、指を離すと貼り付きます。</p></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>キー操作</h2>
+    <table class="keytable">
+      <tr><th scope="row"><kbd>Super + Shift + V</kbd></th><td>開く。押したまま <kbd>V</kbd> で次へ</td></tr>
+      <tr><th scope="row"><kbd>↑</kbd> <kbd>↓</kbd></th><td>移動</td></tr>
+      <tr><th scope="row"><kbd>Enter</kbd></th><td>貼り付け</td></tr>
+      <tr><th scope="row"><kbd>Shift + Enter</kbd></th><td>コピーだけする</td></tr>
+      <tr><th scope="row"><kbd>Shift + ↑ ↓</kbd></th><td>複数選択</td></tr>
+      <tr><th scope="row"><kbd>Super + P</kbd></th><td>ピン留め・解除</td></tr>
+      <tr><th scope="row"><kbd>Esc</kbd></th><td>閉じる</td></tr>
+    </table>
+  </section>
+
+  <section id="install">
+    <h2>入れかた</h2>
+    <ol class="steps">
+      <li>プラグインを入れます。
+        <div class="cmd"><code>omarchy plugin add https://github.com/koeda-ta/omapeta.git --enable</code><button type="button">コピー</button></div></li>
+      <li><code>~/.config/hypr/bindings.lua</code> に次の行を加えます。
+        <div class="cmd"><code>o.bind("SUPER + SHIFT + V", "Omapeta", { ipc = "koeda.omapeta.hold" })</code><button type="button">コピー</button></div></li>
+      <li>画像の日本語も検索するなら、読み取り用のデータを入れます。
+        <div class="cmd"><code>sudo pacman -S tesseract-data-jpn</code><button type="button">コピー</button></div></li>
+    </ol>
+  </section>
+
+  <section>
+    <h2>使う前に</h2>
+    <ul class="know">
+      <li>まだ初期の版です。日本語入力の変換、日本語の画像内検索、複数の画像を続けて貼る動作は、十分に試せていません。</li>
+      <li>ピン留めした内容と画像から読み取った文字は、自分だけが読める権限で保存します。暗号化はしていません。</li>
+      <li>外部への通信はしません。</li>
+      <li>Omarchy のプラグインは制限なしで動きます。入れる前に<a href="https://github.com/koeda-ta/omapeta">コード</a>を確かめてください。</li>
+      <li>Omarchy 4.6.1 で確認しています。標準のクリップボード履歴を読むため、Omarchy の更新で動かなくなる可能性があります。</li>
+    </ul>
+  </section>
+
+  <section lang="en">
+    <h2>In English</h2>
+    <p>Omapeta is a clipboard history panel for Omarchy, with search inside images, pins, and multi-paste. It runs in English and Japanese. Hold <kbd>Super + Shift</kbd>, tap <kbd>V</kbd> to choose, and release to paste. See the <a href="https://github.com/koeda-ta/omapeta#english">README</a> for details.</p>
+  </section>
+</main>
+
+<footer class="wrap">
+  <span>MIT License</span>
+  <a href="https://github.com/koeda-ta/omapeta">ソースコード</a>
+  <a href="https://github.com/koeda-ta/omapeta/issues">不具合を知らせる</a>
+</footer>
+
+<script>
+const items = [
+  { id: 1, text: "明日の打ち合わせは 15 時からでお願いします。" },
+  { id: 2, image: true, text: "Invoice number 48213\nTotal due Friday" },
+  { id: 3, text: "https://github.com/koeda-ta/omapeta" },
+  { id: 4, text: "いつもお世話になっております。", pinned: true },
+  { id: 5, text: "東京都千代田区丸の内 1-9-1" },
+  { id: 6, text: "omarchy theme list" },
+]
+const $ = id => document.getElementById(id)
+const fold = s => s.normalize("NFKC").toLowerCase()
+let current = 1, anchor = null, marks = []
+
+function shown() {
+  const terms = fold($("q").value).split(/\s+/).filter(Boolean)
+  return [...items.filter(i => i.pinned), ...items.filter(i => !i.pinned)]
+    .filter(i => terms.every(t => fold(i.text).includes(t)))
+}
+function el(tag, cls, text) {
+  const e = document.createElement(tag)
+  if (cls) e.className = cls
+  if (text !== undefined) e.textContent = text
+  return e
+}
+function draw() {
+  const list = shown()
+  current = Math.max(0, Math.min(current, list.length - 1))
+  $("rows").replaceChildren(...list.map((item, n) => {
+    const li = el("li", "row" + (n === current ? " current" : ""))
+    const label = item.text.replace(/\s+/g, " ")
+    const paste = el("button", "item")
+    paste.type = "button"
+    paste.setAttribute("aria-label", (item.image ? "画像：" : "") + label + " を貼り付け")
+    if (item.image) paste.append(el("span", "thumb", item.text))
+    paste.append(el("span", "label", label))
+    const mark = marks.indexOf(item.id)
+    if (mark >= 0) paste.append(el("span", "badge", mark + 1))
+    paste.onclick = () => { stick([item]) }
+    const pin = el("button", "pin")
+    pin.type = "button"
+    pin.setAttribute("aria-pressed", !!item.pinned)
+    pin.setAttribute("aria-label", label + " をピン留め")
+    pin.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 12V4h1V2H7v2h1v8l-2 2v2h5v6h2v-6h5v-2z"/></svg>'
+    pin.onclick = () => {
+      item.pinned = !item.pinned
+      draw()
+      const at = shown().indexOf(item)
+      $("rows").children[at].querySelector(".pin").focus()
+    }
+    li.append(paste, pin)
+    return li
+  }))
+  if (!list.length) $("rows").append(el("li", "none", "一致する履歴はありません"))
+}
+function emptyDesk() {
+  $("bits").replaceChildren(el("p", "hint", "履歴を選ぶと、ここに貼り付きます。"))
+  $("clear").hidden = true
+}
+function stick(chosen) {
+  if (!chosen.length) return
+  if ($("clear").hidden) $("bits").replaceChildren()
+  const groups = []
+  for (const item of chosen) {
+    const last = groups.at(-1)
+    if (!item.image && last && !last.image) last.text += "\n" + item.text
+    else groups.push({ image: item.image, text: item.text })
+  }
+  for (const g of groups) $("bits").append(el("div", "bit new" + (g.image ? " pic" : ""), g.text))
+  while ($("bits").children.length > 4) $("bits").firstChild.remove()
+  $("clear").hidden = false
+  marks = []; anchor = null
+  draw()
+}
+$("q").oninput = () => { current = 0; marks = []; anchor = null; draw() }
+$("q").onkeydown = e => {
+  if (e.isComposing) return
+  const list = shown()
+  if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+    e.preventDefault()
+    if (!list.length) return
+    const step = e.key === "ArrowDown" ? 1 : -1
+    if (e.shiftKey) {
+      anchor ??= current
+      current = Math.max(0, Math.min(current + step, list.length - 1))
+      marks = list.slice(Math.min(anchor, current), Math.max(anchor, current) + 1).map(i => i.id)
+    } else {
+      anchor = null
+      current = (current + step + list.length) % list.length
+    }
+    draw()
+  } else if (e.key === "Enter") {
+    e.preventDefault()
+    stick(marks.length ? marks.map(id => items.find(i => i.id === id)) : list.slice(current, current + 1))
+  } else if (e.key === "Escape") {
+    if (marks.length) marks = []
+    else $("q").value = ""
+    anchor = null
+    draw()
+  }
+}
+$("clear").onclick = () => { emptyDesk(); $("q").focus() }
+for (const b of document.querySelectorAll(".cmd button")) b.onclick = async () => {
+  try { await navigator.clipboard.writeText(b.previousElementSibling.textContent); b.textContent = "コピーしました" }
+  catch { b.textContent = "失敗しました" }
+  setTimeout(() => { b.textContent = "コピー" }, 1600)
+}
+emptyDesk()
+draw()
+</script>
+</body>
+</html>
