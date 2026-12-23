@@ -29,7 +29,6 @@
     <p>Omapeta は、Omarchy 用のクリップボード履歴パネルです。前にコピーした文章や画像を探して、作業中のアプリに貼れます。</p>
     <div class="actions">
       <a class="button" href="#install">入れかたを見る</a>
-      <a href="#demo">さわってみる</a>
     </div>
   </div>
 
@@ -37,23 +36,6 @@
     <div class="shot"><picture><source media="(max-width: 46rem)" srcset="img/history-s.webp" width="960" height="1080"><img src="img/history.webp" width="1920" height="1280" alt="Omapeta の画面。左に文章・画像・URL・色の履歴が並び、右に選んだ請求書の画像が大きく表示されている"></picture></div>
     <figcaption>選んだものの中身を、貼る前に大きく確かめられます。画面の内容はすべて見本です。</figcaption>
   </figure>
-
-  <section id="demo">
-  <h2>さわってみる</h2>
-  <p class="intro">履歴を選ぶと、「貼り付け先」に貼れます。「48213」と打つと、画像に写った番号で見つかります。</p>
-  <div class="demo">
-    <div class="panel">
-      <input class="search" id="q" type="text" autocomplete="off" spellcheck="false" placeholder="履歴を検索（画像内の文字も）…" aria-label="サンプルの履歴を検索" aria-describedby="demo-note">
-      <ul class="rows" id="rows"></ul>
-      <p class="keys">↑↓ 移動　Shift+↑↓ 複数選択　Enter 貼り付け</p>
-    </div>
-    <div class="desk">
-      <div class="desk-head"><span>貼り付け先</span><button type="button" id="clear" hidden>すべてはがす</button></div>
-      <div class="bits" id="bits" aria-live="polite"></div>
-    </div>
-  </div>
-  <p class="demo-note" id="demo-note">ブラウザ用の簡易版で、本物とは操作感が違います。キーを離して貼る動き、編集、定型文は入っていません。履歴は見本で、あなたのクリップボードは読みません。</p>
-  </section>
 
   <section class="feature">
     <h2>画像の中の文字で探す</h2>
@@ -169,6 +151,6 @@
   <a href="https://github.com/koeda-ta/omapeta/issues">不具合を知らせる</a>
 </footer>
 
-<script src="demo.js"></script>
+<script src="copy.js"></script>
 </body>
 </html>

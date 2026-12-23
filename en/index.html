@@ -29,7 +29,6 @@
     <p>Omapeta is a clipboard history panel for Omarchy. Find the text and images you copied earlier, and paste them into the app you’re working in.</p>
     <div class="actions">
       <a class="button" href="#install">How to install</a>
-      <a href="#demo">Try it here</a>
     </div>
   </div>
 
@@ -37,23 +36,6 @@
     <div class="shot"><picture><source media="(max-width: 46rem)" srcset="img/history-s.webp" width="960" height="1080"><img src="img/history.webp" width="1920" height="1280" alt="The Omapeta panel. Copied text, images, a URL and a color are listed on the left, and the selected invoice image is shown large on the right"></picture></div>
     <figcaption>See what you’re about to paste before you paste it. Everything in these screenshots is sample data.</figcaption>
   </figure>
-
-  <section id="demo">
-  <h2>Try it here</h2>
-  <p class="intro">Choose an item to stick it on the page. Type “48213” to find an image by the number inside it.</p>
-  <div class="demo">
-    <div class="panel">
-      <input class="search" id="q" type="text" autocomplete="off" spellcheck="false" placeholder="Search clipboard, including text in images…" aria-label="Search the sample history" aria-describedby="demo-note">
-      <ul class="rows" id="rows"></ul>
-      <p class="keys">↑↓ Move　Shift+↑↓ Select more　Enter Paste</p>
-    </div>
-    <div class="desk">
-      <div class="desk-head"><span>Your page</span><button type="button" id="clear" hidden>Peel off all</button></div>
-      <div class="bits" id="bits" aria-live="polite"></div>
-    </div>
-  </div>
-  <p class="demo-note" id="demo-note">This is a simplified version for the browser, so it doesn’t feel the same as the real panel. Letting go of the keys to paste, editing and snippets aren’t included. The history is a sample, and it never reads your clipboard.</p>
-  </section>
 
   <section class="feature">
     <h2>Search the words inside images</h2>
@@ -170,6 +152,6 @@
   <a href="https://github.com/koeda-ta/omapeta/issues">Report a problem</a>
 </footer>
 
-<script src="../demo.js"></script>
+<script src="../copy.js"></script>
 </body>
 </html>
