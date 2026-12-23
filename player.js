@@ -1,6 +1,7 @@
 // 画面写真を、同じ場面を録った映像に置き換える。見えている間だけ動かし、押したキーを添える
 {
   const [stop, play] = { ja: ["止める", "再生"], en: ["Pause", "Play"] }[document.documentElement.lang]
+  const speed = 1.8
   const narrow = matchMedia("(max-width: 46rem)")
   const still = matchMedia("(prefers-reduced-motion: reduce)").matches
 
@@ -13,6 +14,8 @@
 
     video.muted = video.loop = video.playsInline = true
     video.preload = "none"
+    // src を変えても速さが戻らないように、既定値のほうを変える
+    video.defaultPlaybackRate = video.playbackRate = speed
     video.setAttribute("aria-hidden", "true")
     keys.setAttribute("aria-hidden", "true")
     keys.className = "press"
@@ -37,7 +40,7 @@
       if (video.paused) return
       const now = video.currentTime
       const cue = clip.cues.findLast(([at]) => at <= now)
-      const label = cue && now - cue[0] < 1.1 ? cue[1] : ""
+      const label = cue && now - cue[0] < .8 * speed ? cue[1] : ""
       if (label) keys.textContent = label
       keys.classList.toggle("on", !!label)
       requestAnimationFrame(tick)
