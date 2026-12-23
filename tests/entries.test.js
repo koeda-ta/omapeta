@@ -49,3 +49,38 @@ test("範囲選択は上から順に加わり、戻ると縮む", () => {
   assert.deepEqual(keys(E.markRange([], rows, 2, 1)), ["text:b", "text:c"])
   assert.deepEqual(keys(E.markRange(base, rows, 1, 3)), ["text:c", "text:b", "text:d"])
 })
+
+test("種類と文字数で絞り込む", () => {
+  const all = [text("#ff8800"), text("https://example.com/a"), text("短い"), text("あ".repeat(50)), image("/h", "x.png")]
+  const only = filter => keys(E.rows(all, [], {}, "", 100, filter)).map(k => k.slice(0, 12))
+  assert.deepEqual(only({ kind: "color" }), ["text:#ff8800"])
+  assert.equal(only({ kind: "url" }).length, 1)
+  assert.deepEqual(only({ kind: "image" }), ["image:x.png"])
+  assert.equal(only({ kind: "text", length: 10 }).length, 1)
+  assert.deepEqual(only({ kind: "text", length: 10, atMost: true }), ["text:短い"])
+})
+
+test("穴埋めの名前を取り出し、値を入れる", () => {
+  const body = "{{宛名}} 様\n{{ 日付 }} の件、{{宛名}} 様へ"
+  assert.deepEqual(E.placeholders(body), ["宛名", "日付"])
+  assert.equal(E.fill(body, { 宛名: "$& 山田", 日付: "1/2" }), "$& 山田 様\n1/2 の件、$& 山田 様へ")
+})
+
+test("定型文を名前とフォルダで探す", () => {
+  const list = E.parseSnippets(JSON.stringify([
+    { id: "1", folder: "仕事", name: "挨拶", type: "text", text: "お世話になっております" },
+    { id: "2", folder: "", name: "住所", type: "text", text: "東京" }, { id: "3" }]))
+  assert.equal(list.length, 2)
+  assert.deepEqual(E.snippetRows(list, "仕事").map(r => r.title), ["挨拶"])
+})
+
+test("色を読み取り、形式を変える", () => {
+  const C = require("../Colors.js")
+  const orange = C.parse("#ff8800")
+  assert.equal(C.format(orange, "RGB"), "rgb(255 136 0)")
+  assert.equal(C.format(orange, "HSL"), "hsl(32 100% 50%)")
+  for (const kind of ["HEX", "RGB", "OKLCH"]) assert.equal(C.format(C.parse(C.format(orange, kind)), "HEX"), "#ff8800")
+  assert.equal(C.format(C.parse("rgba(0, 0, 0, 0.5)"), "HEX"), "#00000080")
+  assert.equal(C.parse("rgb(a b c)"), null)
+  assert.equal(C.parse("#12345"), null)
+})

@@ -9,7 +9,7 @@ Process {
   property var queue: []
   property string payload: ""
 
-  signal finished(string action, bool ok)
+  signal finished(string action, bool ok, var result)
   property string action: ""
 
   function submit(action, value) {
@@ -28,13 +28,17 @@ Process {
     running = true
   }
 
+  stdout: StdioCollector { id: output }
+
   onStarted: {
     write(payload)
     payload = ""
     stdinEnabled = false
   }
   onExited: function(code) {
-    finished(action, code === 0)
+    var result = null
+    try { result = JSON.parse(output.text || "null") } catch (e) {}
+    finished(action, code === 0, result)
     Qt.callLater(next)
   }
 }

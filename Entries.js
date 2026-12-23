@@ -78,8 +78,28 @@ function matches(entry, ocrText, terms) {
   })
 }
 
+var COLOR = /^(#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})|(rgb|hsl|oklch)a?\([^()]{5,50}\))$/i
+var URL = /^https?:\/\/[^\s\/]+\S*$/i
+
+function kindOf(entry, paths) {
+  if (entry.type === "image") return "image"
+  if (paths.length) return "file"
+  var text = entry.text.length > 2048 ? "" : entry.text.trim()
+  return COLOR.test(text) ? "color" : URL.test(text) ? "url" : "text"
+}
+
+// 空白と改行を除いた文字数。画像とファイルは文字数の条件では選ばない。
+function passes(entry, kind, filter) {
+  if (!filter) return true
+  if (filter.kind && filter.kind !== kind) return false
+  if (!filter.length) return true
+  if (kind === "image" || kind === "file") return false
+  var count = entry.text.replace(/\s+/g, "").length
+  return filter.atMost ? count <= filter.length : count >= filter.length
+}
+
 // ピンを先頭に、残りを新しい順に並べる。
-function rows(history, pins, ocr, query, limit) {
+function rows(history, pins, ocr, query, limit, filter) {
   var terms = fold(query).split(/\s+/).filter(Boolean)
   var pinned = {}
   var out = []
@@ -89,11 +109,13 @@ function rows(history, pins, ocr, query, limit) {
     var ocrText = entry.type === "image" ? String(ocr[baseName(entry.path)] || "") : ""
     if (!matches(entry, ocrText, terms)) return
     var paths = filePaths(entry)
+    var kind = kindOf(entry, paths)
+    if (!passes(entry, kind, filter)) return
     out.push({
       key: key(entry),
       entry: entry,
       pinned: isPinned,
-      kind: entry.type === "image" ? "image" : paths.length ? "file" : "text",
+      kind: kind,
       fileCount: paths.length,
       text: paths.length ? paths.join("\n") : entry.type === "text" ? entry.text.slice(0, TEXT_LIMIT) : "",
       ocrText: ocrText.replace(/\s+/g, " ").trim(),
@@ -112,6 +134,69 @@ function rows(history, pins, ocr, query, limit) {
   return out
 }
 
+function snippetRows(snippets, query) {
+  var terms = fold(query).split(/\s+/).filter(Boolean)
+  return snippets.filter(function(snippet) {
+    var text = fold([snippet.folder, snippet.name, snippet.text || ""].join("\n"))
+    return terms.every(function(term) { return text.indexOf(term) >= 0 })
+  }).sort(function(a, b) {
+    return a.folder.localeCompare(b.folder) || a.name.localeCompare(b.name)
+  }).map(function(snippet) {
+    var image = snippet.type === "image"
+    return {
+      key: "snippet:" + snippet.id,
+      entry: image ? { type: "image", path: snippet.path, mime: snippet.mime } : { type: "text", text: snippet.text },
+      snippet: snippet, pinned: false, kind: image ? "image" : "text", fileCount: 0,
+      title: snippet.name, folder: snippet.folder,
+      text: image ? "" : snippet.text.slice(0, TEXT_LIMIT), ocrText: "", imagePath: image ? snippet.path : ""
+    }
+  })
+}
+
+function parseSnippets(raw) {
+  try {
+    var parsed = JSON.parse(String(raw || "[]"))
+    return Array.isArray(parsed) ? parsed.filter(function(item) {
+      return item && item.id && (item.type === "image" ? item.path : typeof item.text === "string")
+    }).map(function(item) {
+      return Object.assign({}, item, { name: String(item.name || ""), folder: String(item.folder || "") })
+    }) : []
+  } catch (e) {
+    return []
+  }
+}
+
+function fileRows(paths, query) {
+  var terms = fold(query).split(/\s+/).filter(Boolean)
+  return paths.filter(function(path) {
+    return terms.every(function(term) { return fold(baseName(path)).indexOf(term) >= 0 })
+  }).map(function(path) {
+    return {
+      key: "file:" + path, entry: { type: "file", path: path }, pinned: false, kind: "file", fileCount: 1,
+      title: baseName(path), text: path, ocrText: "",
+      imagePath: /\.(png|jpe?g|webp|gif|bmp)$/i.test(path) ? path : ""
+    }
+  })
+}
+
+// {{宛名}} のような穴の名前を、出てきた順に重複なく返す。
+function placeholders(text) {
+  var names = []
+  String(text).replace(/\{\{([^{}\n]{1,40})\}\}/g, function(all, name) {
+    var trimmed = name.trim()
+    if (trimmed && names.indexOf(trimmed) < 0) names.push(trimmed)
+    return all
+  })
+  return names
+}
+
+function fill(text, values) {
+  return String(text).replace(/\{\{([^{}\n]{1,40})\}\}/g, function(all, name) {
+    var value = values[name.trim()]
+    return value === undefined ? all : value
+  })
+}
+
 // 起点から今の行までを、画面の上から順に選択へ加える。
 function markRange(base, rows, anchor, current) {
   var range = rows.slice(Math.min(anchor, current), Math.max(anchor, current) + 1)
@@ -121,4 +206,6 @@ function markRange(base, rows, anchor, current) {
 }
 
 if (typeof module !== "undefined")
-  module.exports = { parseList: parseList, parseOcr: parseOcr, key: key, rows: rows, markRange: markRange, baseName: baseName }
+  module.exports = { parseList: parseList, parseOcr: parseOcr, key: key, rows: rows, markRange: markRange, baseName: baseName,
+    snippetRows: snippetRows, parseSnippets: parseSnippets, fileRows: fileRows,
+    placeholders: placeholders, fill: fill }

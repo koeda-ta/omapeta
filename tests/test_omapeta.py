@@ -60,6 +60,55 @@ class OmapetaTest(unittest.TestCase):
             self.app.index_images()
             self.assertEqual(json.loads(self.app.OCR.read_text())["texts"], {})
 
+    def test_snippet_is_saved_edited_and_deleted(self):
+        self.app.save_snippet({"type": "image", "path": str(self.source), "mime": "image/png", "name": "印", "folder": "仕事"})
+        item = json.loads(self.app.SNIPPETS.read_text())[0]
+        self.assertEqual(Path(item["path"]).read_bytes(), b"png")
+        self.app.save_snippet({**item, "name": "角印"})
+        self.assertEqual([i["name"] for i in json.loads(self.app.SNIPPETS.read_text())], ["角印"])
+        self.app.delete_snippet(item)
+        self.assertEqual(json.loads(self.app.SNIPPETS.read_text()), [])
+        self.assertFalse(Path(item["path"]).exists())
+        self.assertTrue(self.source.exists())
+
+    def test_recent_files_are_newest_first_and_skip_hidden(self):
+        folder = self.home / "dl"
+        folder.mkdir()
+        for age, name in enumerate(["new.txt", "old.txt", ".hidden", "x.part"]):
+            (folder / name).write_text("x")
+            os.utime(folder / name, (1000 - age, 1000 - age))
+        self.app.save_settings({"folders": [str(folder), "/no/such"]})
+        self.assertEqual([Path(p).name for p in self.app.recent_files()], ["new.txt", "old.txt"])
+
+    def test_files_are_pasted_as_uris(self):
+        out = self.app.groups([{"type": "file", "path": "/a b"}, {"type": "file", "path": "/c"}])
+        self.assertEqual(out, [("text/uri-list", b"file:///a%20b\r\nfile:///c\r\n")])
+
+    def test_url_info_is_off_by_default_and_refuses_private_hosts(self):
+        with self.assertRaises(PermissionError):
+            self.app.url_info({"url": "https://example.com"})
+        for url in ("http://127.0.0.1/", "http://192.168.1.1/", "http://[::1]/", "file:///etc/passwd"):
+            with self.assertRaises(ValueError):
+                self.app.fetch(url, 10, 0)
+
+    def test_convert_resizes_to_every_format(self):
+        import subprocess
+        self.app.WORK = self.home / "work"
+        subprocess.run(["magick", "-size", "80x40", "xc:red", str(self.source)], check=True)
+        for kind in self.app.FORMATS:
+            made = self.app.convert({"path": str(self.source), "format": kind, "width": 40, "height": 20, "quality": 70})
+            self.assertGreater(made["bytes"], 0)
+            if kind != "avif":
+                size = subprocess.run(["magick", "identify", "-format", "%m %wx%h", made["path"]], capture_output=True, text=True).stdout
+                self.assertEqual(size, f"{kind.upper()} 40x20")
+
+    def test_save_image_creates_missing_folder(self):
+        folder = self.home / "Pictures"
+        with mock.patch.object(self.app, "user_dir", return_value=str(folder)):
+            saved = self.app.save_image({"path": str(self.source)})
+        self.assertEqual(Path(saved["path"]).parent, folder)
+        self.assertEqual(Path(saved["path"]).read_bytes(), self.source.read_bytes())
+
 
 if __name__ == "__main__":
     unittest.main()

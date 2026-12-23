@@ -16,6 +16,21 @@ Item {
   property var ocr: ({})
   property var rows: []
   property var marks: []
+  property var snippets: []
+  property var files: []
+  property var settings: ({ folders: [], urlInfo: false, doubleCopy: false })
+  property var urlInfos: ({})
+
+  // "history" / "snippets" / "files"
+  property string tab: "history"
+  // 右側に開いている画面。空なら内容の表示。
+  property string pane: ""
+  property bool expanded: false
+  property bool filterOpen: false
+  property string filterKind: ""
+  property int filterLength: 0
+  property bool filterAtMost: false
+  property bool dragging: false
   property int selectedIndex: 0
 
   // Super + Shift を押したまま V で選ぶ操作の状態。holding は開いたときの
@@ -44,6 +59,10 @@ Item {
     rangeAnchor = -1
     holding = false
     cycled = false
+    pane = ""
+    tab = "history"
+    dragging = false
+    clearFilter()
     search.text = ""
     rows = []
     opened = true
@@ -61,6 +80,117 @@ Item {
     // 閉じている間、コピー内容の写しを画面用に持ち続けない。
     rows = []
     marks = []
+    files = []
+    pane = ""
+    dragging = false
+  }
+
+  function clearFilter() {
+    filterOpen = false
+    filterKind = ""
+    filterLength = 0
+    filterAtMost = false
+  }
+
+  function setFilter(kind) {
+    filterKind = filterKind === kind ? "" : kind
+    restart()
+  }
+
+  function setTab(name) {
+    tab = name
+    marks = []
+    clearFilter()
+    pane = ""
+    if (name === "files") filesProc.running = true
+    restart()
+    search.forceActiveFocus()
+  }
+
+  // 条件が変わったので、先頭から選び直す。
+  function restart() {
+    rangeAnchor = -1
+    rows = []
+    selectedIndex = 0
+    rebuild()
+  }
+
+  function showPane(name) {
+    pane = name
+    var target = { edit: editPane, fill: fillPane, snippet: snippetPane, color: colorPane, image: imagePane, settings: settingsPane }[name]
+    Qt.callLater(function() { if (root.pane === name) target.begin() })
+  }
+
+  function closePane() {
+    pane = ""
+    search.forceActiveFocus()
+  }
+
+  function submitPane() {
+    if (pane === "snippet") snippetPane.submit()
+    else if (pane === "edit") editPane.submit("paste")
+    else if (pane === "fill") fillPane.submit("paste")
+    else if (pane === "color") colorPane.submit("paste")
+    else if (pane === "image") imagePane.perform("paste")
+  }
+
+  function editRow(row) {
+    if (!row) return
+    if (row.snippet) {
+      snippetPane.snippet = row.snippet
+      showPane("snippet")
+    } else if (row.imagePath) {
+      imagePane.path = row.imagePath
+      showPane("image")
+    } else if (row.kind === "color") {
+      colorPane.original = row.entry.text
+      showPane("color")
+    } else if (row.entry.type === "text" && row.kind !== "file") {
+      editPane.original = row.entry.text
+      showPane("edit")
+    }
+  }
+
+  function addSnippet(row) {
+    if (row && (row.snippet || row.kind === "file")) return
+    snippetPane.snippet = !row ? { type: "text", text: "" }
+      : row.entry.type === "image" ? { type: "image", path: row.entry.path, mime: row.entry.mime }
+      : { type: "text", text: row.entry.text }
+    showPane("snippet")
+  }
+
+  function openUrl(row) {
+    if (!row || row.kind !== "url") return
+    var url = row.entry.text.trim()
+    close()
+    Quickshell.execDetached(["omarchy-launch-browser", url])
+  }
+
+  function annotate(path) {
+    close()
+    Quickshell.execDetached(["omasnap", "--file", path])
+  }
+
+  function captureText() {
+    close()
+    Quickshell.execDetached(["python3", script, "capture-text"])
+  }
+
+  function pickColor() {
+    close()
+    if (!pickProc.running) pickProc.running = true
+  }
+
+  function openColor(value) {
+    open("{}")
+    colorPane.original = value
+    showPane("color")
+  }
+
+  // 直した内容をそのまま渡す。
+  function sendEntry(action, entry) {
+    close()
+    pasteHelper.submit(action, [entry])
   }
 
   function toggle() {
@@ -78,7 +208,8 @@ Item {
     } else if (holding) {
       cycled = true
       step(1)
-    } else {
+    } else if (!pane) {
+      // 編集中の内容を、開くキーで消してしまわない。
       close()
     }
   }
@@ -100,9 +231,12 @@ Item {
   }
 
   function rebuild() {
-    if (!opened) return
+    // ドラッグ中に行を作り直すと、運んでいる内容が失われる。
+    if (!opened || dragging) return
     var current = activeRow ? activeRow.key : ""
-    rows = Entries.rows(history, pins, ocr, search.text, 100)
+    rows = tab === "snippets" ? Entries.snippetRows(snippets, search.text)
+      : tab === "files" ? Entries.fileRows(files, search.text)
+      : Entries.rows(history, pins, ocr, search.text, 100, { kind: filterKind, length: filterLength, atMost: filterAtMost })
     var found = rows.findIndex(function(row) { return row.key === current })
     selectedIndex = found >= 0 ? found : Math.max(0, Math.min(selectedIndex, rows.length - 1))
     Qt.callLater(function() { list.positionViewAtIndex(root.selectedIndex, ListView.Contain) })
@@ -145,12 +279,17 @@ Item {
   }
 
   function togglePin(row) {
-    if (row) pinHelper.submit("toggle-pin", row.entry)
+    if (row && tab === "history") storeHelper.submit("toggle-pin", row.entry)
   }
 
   function send(action, row) {
     var entries = marks.length ? marks.map(function(mark) { return mark.entry }) : row ? [row.entry] : []
     if (entries.length === 0) return
+    if (!marks.length && row.snippet && row.entry.type === "text" && Entries.placeholders(row.entry.text).length) {
+      fillPane.template = row.entry.text
+      showPane("fill")
+      return
+    }
     close()
     pasteHelper.submit(action, entries)
   }
@@ -159,16 +298,31 @@ Item {
     Quickshell.execDetached(["omarchy-notification-send", "Omapeta", message])
   }
 
+  function pickFilter(event) {
+    var kinds = { T: "text", U: "url", C: "color", I: "image", F: "file" }
+    var letter = String(event.text).toUpperCase()
+    if (letter === "A") filterKind = ""
+    else if (kinds[letter]) filterKind = kinds[letter]
+    else return false
+    restart()
+    return true
+  }
+
   function handleKey(event) {
     trackModifier(event.key, true)
     var command = event.modifiers & (Qt.MetaModifier | Qt.ControlModifier)
     var shift = event.modifiers & Qt.ShiftModifier
+    if (filterOpen && !search.text && !command && pickFilter(event)) {
+      event.accepted = true
+      return
+    }
     if (event.key === Qt.Key_Escape) {
       if (marks.length) {
         marks = []
         rangeAnchor = -1
       }
       else if (search.text) search.text = ""
+      else if (filterOpen) { clearFilter(); restart() }
       else close()
     } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
       if (holding) cycled = true
@@ -180,6 +334,18 @@ Item {
       toggleMark(activeRow)
       select(selectedIndex - 1)
     } else if (command && event.key === Qt.Key_P) togglePin(activeRow)
+    else if (command && event.key === Qt.Key_E) editRow(activeRow)
+    else if (command && event.key === Qt.Key_R) openUrl(activeRow)
+    else if (command && event.key === Qt.Key_S) addSnippet(activeRow)
+    else if (command && event.key === Qt.Key_N) { setTab("snippets"); addSnippet(null) }
+    else if (command && event.key === Qt.Key_1) setTab("history")
+    else if (command && event.key === Qt.Key_2) setTab("snippets")
+    else if (command && event.key === Qt.Key_3) setTab("files")
+    else if (command && event.key === Qt.Key_T && tab === "history") {
+      if (filterOpen) { clearFilter(); restart() }
+      else filterOpen = true
+    }
+    else if (event.key === Qt.Key_Space && !search.text && !command) expanded = !expanded
     else if (event.key === Qt.Key_Up) shift ? selectRange(-1) : step(-1)
     else if (event.key === Qt.Key_Down) shift ? selectRange(1) : step(1)
     else if (event.key === Qt.Key_PageUp) select(selectedIndex - 6)
@@ -188,11 +354,13 @@ Item {
     event.accepted = true
   }
 
-  Commons.Translations { id: strings; directory: Qt.resolvedUrl("i18n") }
+  Commons.Translations { id: tr; directory: Qt.resolvedUrl("i18n") }
 
   IpcHandler {
     target: "koeda.omapeta"
     function hold(): void { root.hold() }
+    function captureText(): void { root.captureText() }
+    function pickColor(): void { root.pickColor() }
   }
 
   // 履歴の記録は Omarchy 標準のクリップボードに任せ、ここでは読むだけにする。
@@ -245,50 +413,153 @@ Item {
     onExited: ocrFile.reload()
   }
 
+  FileView {
+    id: snippetsFile
+    path: root.ownDir + "/snippets.json"
+    printErrors: false
+    onLoaded: {
+      root.snippets = Entries.parseSnippets(text())
+      root.rebuild()
+    }
+  }
+
+  Process {
+    id: settingsProc
+    running: true
+    command: ["python3", root.script, "settings"]
+    stdout: StdioCollector { onStreamFinished: { try { root.settings = JSON.parse(text) } catch (e) {} } }
+  }
+
+  Process {
+    id: filesProc
+    command: ["python3", root.script, "files"]
+    stdout: StdioCollector {
+      onStreamFinished: {
+        if (!root.opened) return
+        try { root.files = JSON.parse(text) } catch (e) { root.files = [] }
+        root.rebuild()
+      }
+    }
+  }
+
+  Process {
+    id: pickProc
+    // パネルが消えてから、画面を止めて色を選ぶ。
+    command: ["sh", "-c", "sleep 0.25; exec hyprpicker --autocopy --lowercase-hex --no-fancy"]
+    stdout: StdioCollector {
+      onStreamFinished: {
+        var found = /#[0-9a-f]{6}/i.exec(text)
+        if (found) root.openColor(found[0])
+      }
+    }
+  }
+
+  // 同じ内容が短い間に 2 回コピーされたら、編集を開く。
+  Process {
+    id: copyWatch
+    property string last: ""
+    property double lastAt: 0
+    running: root.settings.doubleCopy
+    command: ["setpriv", "--pdeathsig", "TERM", "wl-paste", "--watch", "sh", "-c",
+      "[ \"$CLIPBOARD_STATE\" = data ] && head -c 8000000 | sha256sum"]
+    stdout: SplitParser {
+      onRead: function(line) {
+        var now = Date.now(), gap = now - copyWatch.lastAt
+        var same = line === copyWatch.last && gap > 80 && gap < 600
+        copyWatch.last = same ? "" : line
+        copyWatch.lastAt = now
+        if (same && !root.opened) editDelay.restart()
+      }
+    }
+  }
+
+  // 標準の履歴に書き込まれるのを待ってから開く。
+  Timer {
+    id: editDelay
+    interval: 300
+    onTriggered: {
+      root.open("{}")
+      root.editRow(root.activeRow)
+    }
+  }
+
+  // 選んだまま少し止まった URL だけを調べる。
+  Timer {
+    id: urlDelay
+    interval: 500
+    running: root.opened && root.settings.urlInfo && !!root.activeRow && root.activeRow.kind === "url" && !root.urlInfos[root.activeRow.text.trim()]
+    onTriggered: urlHelper.submit("url-info", { url: root.activeRow.text.trim() })
+  }
+
   Helper {
-    id: pinHelper
+    id: urlHelper
     script: root.script
-    onFinished: function(action, ok) {
-      pinsFile.reload()
-      if (!ok) root.notify(strings.t("pinFailed"))
+    onFinished: function(action, ok, result) {
+      if (!ok || !result) return
+      var next = Object.assign({}, root.urlInfos)
+      next[result.url] = result
+      root.urlInfos = next
+    }
+  }
+
+  Helper {
+    id: storeHelper
+    script: root.script
+    onFinished: function(action, ok, result) {
+      if (action === "toggle-pin") pinsFile.reload()
+      else if (action === "settings-save" && result) {
+        root.settings = result
+        if (!result.urlInfo) root.urlInfos = ({})
+        if (root.tab === "files") filesProc.running = true
+      } else snippetsFile.reload()
+      if (!ok) root.notify(tr.t(action === "toggle-pin" ? "pinFailed" : "failed"))
     }
   }
 
   Helper {
     id: pasteHelper
     script: root.script
-    onFinished: function(action, ok) { if (!ok) root.notify(strings.t("pasteFailed")) }
+    onFinished: function(action, ok) { if (!ok) root.notify(tr.t("pasteFailed")) }
   }
 
   PointerMoveGate { id: pointerGate; referenceItem: card }
 
-  component Label: Text {
-    textFormat: Text.PlainText
-    color: root.foreground
-    font.family: Style.font.menuFamily
-    font.pixelSize: Style.font.title
-    elide: Text.ElideRight
+  component Icon: Action {
+    property string label
+    bordered: false
+    tooltipText: label
+    iconSize: Style.font.title
+    horizontalPadding: Style.space(8)
+    focusable: false
   }
 
   OverlayWindow {
     id: panel
     shown: root.opened
     WlrLayershell.namespace: "omapeta"
+    // ドラッグ中はパネルを隠し、下のアプリに落とせるようにする。
+    shownKeyboardFocus: root.dragging ? WlrKeyboardFocus.None : WlrKeyboardFocus.Exclusive
+    mask: root.dragging ? nothing : null
+    Region { id: nothing }
 
-    Rectangle { anchors.fill: parent; color: Commons.Color.menu.scrim }
+    Shortcut { sequences: ["Ctrl+Return", "Ctrl+Enter"]; enabled: root.opened && root.pane !== ""; onActivated: root.submitPane() }
+    Shortcut { sequence: "Escape"; enabled: root.opened && root.pane !== ""; onActivated: root.closePane() }
+
+    Rectangle { anchors.fill: parent; color: Commons.Color.menu.scrim; visible: !root.dragging }
     MouseArea { anchors.fill: parent; onClicked: root.close() }
 
     BorderSurface {
       id: card
-      width: Math.min(Style.space(875), panel.width - Style.gapsOut * 2)
-      height: Math.min(Style.space(600), panel.height - Style.gapsOut * 2)
+      opacity: root.dragging ? 0 : 1
+      width: Math.min(Style.space(root.expanded ? 1400 : 960), panel.width - Style.gapsOut * 2)
+      height: Math.min(Style.space(root.expanded ? 1000 : 640), panel.height - Style.gapsOut * 2)
       anchors.centerIn: parent
       radius: Style.cornerRadius
       color: Commons.Color.menu.background
       borderSpec: Border.surfaceSpec("menu", "border", Commons.Color.menu.border, Math.max(1, Style.space(2)))
       padding: root.margin
 
-      MouseArea { anchors.fill: parent; onClicked: search.forceActiveFocus() }
+      MouseArea { anchors.fill: parent; onClicked: if (!root.pane) search.forceActiveFocus() }
 
       Item {
         anchors.fill: parent
@@ -302,11 +573,11 @@ Item {
           width: parent.width
           height: Math.max(Style.space(34), Style.font.title + Style.spacing.controlPaddingY * 2)
 
-          Label {
+          PlainText {
             anchors.fill: search
             verticalAlignment: Text.AlignVCenter
             visible: !search.text && !search.preeditText
-            text: strings.t("search")
+            text: tr.t(root.tab === "snippets" ? "searchSnippets" : root.tab === "files" ? "searchFiles" : "search")
             font.pixelSize: Style.font.heading
             opacity: 0.58
           }
@@ -329,27 +600,87 @@ Item {
             Keys.priority: Keys.BeforeItem
             Keys.onPressed: function(event) { root.handleKey(event) }
             Keys.onReleased: function(event) { if (!event.isAutoRepeat) root.trackModifier(event.key, false) }
-            onTextChanged: {
-              root.rangeAnchor = -1
-              root.rows = []
-              root.selectedIndex = 0
-              root.rebuild()
-            }
+            onTextChanged: root.restart()
           }
 
-          Label {
+          PlainText {
             id: markCount
-            anchors.right: parent.right
+            anchors.right: icons.left
+            anchors.rightMargin: Style.spacing.sm
             anchors.verticalCenter: parent.verticalCenter
-            text: root.marks.length ? strings.tn("marked", root.marks.length).arg(Commons.I18n.formatNumber(root.marks.length)) : ""
+            text: root.marks.length ? tr.tn("marked", root.marks.length).arg(Commons.I18n.formatNumber(root.marks.length)) : ""
             color: root.selectedText
             font.pixelSize: Style.font.body
+          }
+
+          Row {
+            id: icons
+            anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+            Icon { iconText: "\u{F113D}"; label: tr.t("captureText"); onClicked: root.captureText() }
+            Icon { iconText: "\u{F020A}"; label: tr.t("pickColor"); onClicked: root.pickColor() }
+            Icon { iconText: "\u{F0493}"; label: tr.t("settings"); selected: root.pane === "settings"; onClicked: root.pane === "settings" ? root.closePane() : root.showPane("settings") }
+          }
+        }
+
+        Row {
+          id: tabs
+          anchors { top: header.bottom; topMargin: Style.spacing.sm; left: parent.left }
+          spacing: Style.space(4)
+          Action { text: tr.t("tabHistory"); focusable: false; bordered: false; selected: root.tab === "history"; onClicked: root.setTab("history") }
+          Action { text: tr.t("tabSnippets"); focusable: false; bordered: false; selected: root.tab === "snippets"; onClicked: root.setTab("snippets") }
+          Action { text: tr.t("tabFiles"); focusable: false; bordered: false; selected: root.tab === "files"; onClicked: root.setTab("files") }
+          Icon {
+            visible: root.tab === "history"
+            iconText: "\u{F0236}"
+            label: tr.t("filter")
+            selected: root.filterOpen
+            onClicked: {
+              if (root.filterOpen) { root.clearFilter(); root.restart() }
+              else root.filterOpen = true
+              search.forceActiveFocus()
+            }
+          }
+        }
+
+        Row {
+          id: filters
+          visible: root.filterOpen
+          anchors { top: tabs.bottom; topMargin: visible ? Style.spacing.sm : 0; left: parent.left; right: parent.right }
+          height: visible ? implicitHeight : 0
+          spacing: Style.space(4)
+          Repeater {
+            model: ["", "text", "url", "color", "image", "file"]
+            delegate: Action {
+              required property string modelData
+              focusable: false
+              text: tr.t({ "": "filterAll", text: "filterText", url: "filterUrl", color: "filterColor", image: "filterImage", file: "filterFile" }[modelData])
+              selected: root.filterKind === modelData
+              onClicked: { root.filterKind = modelData; root.restart(); search.forceActiveFocus() }
+            }
+          }
+          PanelSlider {
+            width: Style.space(150)
+            anchors.verticalCenter: parent.verticalCenter
+            // 短い側を細かく選べるよう、値は 2 乗で増やす。
+            maximum: 45
+            integer: true
+            step: 1
+            value: Math.sqrt(root.filterLength)
+            trackColor: Util.alpha(root.foreground, 0.25)
+            fillColor: root.foreground
+            knobColor: root.foreground
+            onMoved: function(next) { root.filterLength = next * next; root.restart() }
+          }
+          Action {
+            focusable: false
+            text: root.filterLength === 0 ? tr.t("lengthAny") : tr.t(root.filterAtMost ? "lengthMax" : "lengthMin").arg(Commons.I18n.formatNumber(root.filterLength))
+            onClicked: { root.filterAtMost = !root.filterAtMost; root.restart(); search.forceActiveFocus() }
           }
         }
 
         ListView {
           id: list
-          anchors.top: header.bottom
+          anchors.top: filters.bottom
           anchors.topMargin: Style.spacing.md
           anchors.bottom: hints.top
           anchors.bottomMargin: Style.spacing.md
@@ -366,106 +697,32 @@ Item {
             onWheel: function(event) { Util.wheelScroll(list, event, root.rowHeight * 3) }
           }
 
-          delegate: Rectangle {
+          delegate: HistoryRow {
             id: row
-            required property int index
-            required property var modelData
-            readonly property bool current: index === root.selectedIndex
-            readonly property int mark: root.markNumber(modelData.key)
-
             width: ListView.view.width
-            height: root.rowHeight
-            radius: Style.cornerRadius
-            color: current ? Commons.Color.menu.selectedBackground : "transparent"
-
-            MouseArea {
-              anchors.fill: parent
-              hoverEnabled: true
-              cursorShape: Qt.PointingHandCursor
-              onPositionChanged: function(mouse) {
-                if (pointerGate.moved(row, mouse)) root.selectedIndex = row.index
-              }
-              onClicked: function(mouse) {
-                root.selectedIndex = row.index
-                if (mouse.modifiers & Qt.ControlModifier) root.toggleMark(row.modelData)
-                else root.send("paste", row.modelData)
-              }
+            height: root.expanded ? Style.space(130) : root.rowHeight
+            strings: tr
+            pointer: pointerGate
+            expanded: root.expanded
+            current: index === root.selectedIndex
+            mark: root.markNumber(modelData.key)
+            info: modelData.kind === "url" ? root.urlInfos[modelData.text.trim()] || null : null
+            onHovered: if (!root.pane) root.selectedIndex = index
+            onClicked: function(mouse) {
+              root.selectedIndex = index
+              if (root.pane) root.closePane()
+              else if (mouse.modifiers & Qt.ControlModifier) root.toggleMark(modelData)
+              else root.send("paste", modelData)
             }
-
-            SizedImage {
-              id: thumb
-              visible: row.modelData.imagePath.length > 0
-              anchors.left: parent.left
-              anchors.leftMargin: Style.space(12)
-              anchors.verticalCenter: parent.verticalCenter
-              height: parent.height - Style.space(16)
-              width: visible ? height : 0
-              url: visible ? Util.fileUrl(row.modelData.imagePath) : ""
-            }
-
-            Label {
-              anchors.left: thumb.right
-              anchors.leftMargin: thumb.visible ? Style.space(10) : 0
-              anchors.right: badge.left
-              anchors.rightMargin: Style.space(8)
-              anchors.verticalCenter: parent.verticalCenter
-              color: row.current ? root.selectedText : root.foreground
-              opacity: row.modelData.kind === "text" ? 1 : 0.72
-              text: {
-                var data = row.modelData
-                if (data.kind === "image")
-                  return data.ocrText || (data.entry.capturedAt ? strings.t("imageFrom").arg(data.entry.capturedAt) : strings.t("image"))
-                if (data.kind === "file")
-                  return data.fileCount === 1 ? Entries.baseName(data.text) : strings.tn("files", data.fileCount).arg(Commons.I18n.formatNumber(data.fileCount))
-                return data.text.trim().replace(/\s+/g, " ")
-              }
-            }
-
-            Rectangle {
-              id: badge
-              anchors.right: pin.left
-              anchors.verticalCenter: parent.verticalCenter
-              visible: row.mark > 0
-              width: visible ? Math.max(height, number.implicitWidth + Style.space(10)) : 0
-              height: Style.space(22)
-              radius: height / 2
-              color: root.selectedText
-
-              Label {
-                id: number
-                anchors.centerIn: parent
-                text: Commons.I18n.formatNumber(row.mark)
-                color: Commons.Color.menu.background
-                font.pixelSize: Style.font.caption
-                font.bold: true
-              }
-            }
-
-            Item {
-              id: pin
-              anchors.right: parent.right
-              width: Style.space(36)
-              height: parent.height
-
-              Label {
-                anchors.centerIn: parent
-                visible: row.modelData.pinned || row.current
-                text: row.modelData.pinned ? "\u{F0403}" : "\u{F0931}"
-                color: row.current ? root.selectedText : root.foreground
-                opacity: row.modelData.pinned ? 1 : 0.45
-              }
-              MouseArea {
-                anchors.fill: parent
-                cursorShape: Qt.PointingHandCursor
-                onClicked: root.togglePin(row.modelData)
-              }
-            }
+            onPinToggled: root.togglePin(modelData)
+            onDragStarted: root.dragging = true
+            onDragEnded: root.close()
           }
         }
 
         Rectangle {
           id: divider
-          visible: root.rows.length > 0
+          visible: root.rows.length > 0 || root.pane !== ""
           anchors.left: list.right
           anchors.leftMargin: root.margin / 2
           anchors.top: list.top
@@ -475,6 +732,7 @@ Item {
         }
 
         Item {
+          id: side
           anchors.left: divider.right
           anchors.leftMargin: root.margin
           anchors.right: parent.right
@@ -483,16 +741,82 @@ Item {
 
           SizedImage {
             id: bigImage
-            visible: !!root.activeRow && root.activeRow.imagePath.length > 0
-            anchors.fill: parent
+            visible: !root.pane && !!root.activeRow && root.activeRow.imagePath.length > 0
+            anchors { left: parent.left; right: parent.right; top: parent.top; bottom: actions.top; bottomMargin: Style.spacing.md }
             url: visible ? Util.fileUrl(root.activeRow.imagePath) : ""
             verticalAlignment: Image.AlignTop
           }
 
+          Column {
+            id: about
+            readonly property var info: root.activeRow && root.activeRow.kind === "url" ? root.urlInfos[root.activeRow.text.trim()] || null : null
+            visible: !root.pane && info !== null && (info.title !== "" || info.description !== "")
+            width: parent.width
+            height: visible ? implicitHeight : 0
+            spacing: Style.space(6)
+            bottomPadding: Style.spacing.md
+            Row {
+              width: parent.width
+              spacing: Style.space(8)
+              Image {
+                id: siteIcon
+                visible: status === Image.Ready
+                width: visible ? Style.space(20) : 0
+                height: Style.space(20)
+                sourceSize { width: 64; height: 64 }
+                fillMode: Image.PreserveAspectFit
+                source: about.info && about.info.icon ? about.info.icon : ""
+              }
+              PlainText { width: parent.width - siteIcon.width - parent.spacing; text: about.info ? about.info.title : ""; font.pixelSize: Style.font.title; font.bold: true; wrapMode: Text.Wrap; maximumLineCount: 3 }
+            }
+            PlainText { width: parent.width; text: about.info ? about.info.description : ""; wrapMode: Text.Wrap; maximumLineCount: 5; opacity: 0.8 }
+          }
+
+          Flow {
+            id: actions
+            visible: !root.pane && !!root.activeRow
+            anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+            spacing: Style.spacing.sm
+            Action { focusable: false; visible: !!root.activeRow && (root.activeRow.kind !== "file" || root.activeRow.imagePath !== ""); text: tr.t("edit"); onClicked: root.editRow(root.activeRow) }
+            Action { focusable: false; visible: root.tab === "history" && !!root.activeRow && root.activeRow.kind !== "file"; text: tr.t("addSnippet"); onClicked: root.addSnippet(root.activeRow) }
+            Action { focusable: false; visible: !!root.activeRow && root.activeRow.kind === "url"; text: tr.t("openUrl"); onClicked: root.openUrl(root.activeRow) }
+          }
+
+          EditPane { id: editPane; anchors.fill: parent; visible: root.pane === "edit"; strings: tr; onSend: function(action, entry) { root.sendEntry(action, entry) } }
+          FillPane { id: fillPane; anchors.fill: parent; visible: root.pane === "fill"; strings: tr; onSend: function(action, entry) { root.sendEntry(action, entry) } }
+          ColorPane { id: colorPane; anchors.fill: parent; visible: root.pane === "color"; strings: tr; onSend: function(action, entry) { root.sendEntry(action, entry) } }
+          ImagePane {
+            id: imagePane
+            anchors.fill: parent
+            visible: root.pane === "image"
+            strings: tr
+            script: root.script
+            onSend: function(action, entry) { root.sendEntry(action, entry) }
+            onSaved: function(path) { root.notify(tr.t("savedTo").arg(path)) }
+            onSaveFailed: root.notify(tr.t("failed"))
+            onAnnotate: function(path) { root.annotate(path) }
+          }
+          SnippetPane {
+            id: snippetPane
+            anchors.fill: parent
+            visible: root.pane === "snippet"
+            strings: tr
+            onSave: function(snippet) { storeHelper.submit("snippet-save", snippet); root.setTab("snippets") }
+            onRemove: function(snippet) { storeHelper.submit("snippet-delete", snippet); root.setTab("snippets") }
+          }
+          SettingsPane {
+            id: settingsPane
+            anchors.fill: parent
+            visible: root.pane === "settings"
+            strings: tr
+            settings: root.settings
+            onSave: function(settings) { storeHelper.submit("settings-save", settings) }
+          }
+
           Flickable {
             id: preview
-            visible: !!root.activeRow && !bigImage.visible
-            anchors.fill: parent
+            visible: !root.pane && !!root.activeRow && !bigImage.visible
+            anchors { left: parent.left; right: parent.right; top: about.bottom; bottom: actions.top; bottomMargin: Style.spacing.md }
             clip: true
             boundsBehavior: Flickable.StopAtBounds
             contentWidth: width
@@ -504,7 +828,7 @@ Item {
               onWheel: function(event) { Util.wheelScroll(preview, event, Style.font.title * 4) }
             }
 
-            Label {
+            PlainText {
               id: previewText
               width: preview.width
               text: root.activeRow ? root.activeRow.text : ""
@@ -515,20 +839,22 @@ Item {
           }
         }
 
-        Label {
+        PlainText {
           anchors.centerIn: parent
           width: parent.width
           horizontalAlignment: Text.AlignHCenter
-          visible: root.rows.length === 0
+          visible: root.rows.length === 0 && !root.pane
           opacity: 0.7
-          text: search.text ? strings.t("noMatches").arg(search.text) : strings.t("empty")
+          text: search.text ? tr.t("noMatches").arg(search.text)
+            : tr.t(root.tab === "snippets" ? "emptySnippets" : root.tab === "files" ? "emptyFiles" : root.filterKind || root.filterLength ? "noFiltered" : "empty")
         }
 
-        Label {
+        PlainText {
           id: hints
           anchors.bottom: parent.bottom
           width: parent.width
-          text: strings.t("hints")
+          text: tr.t(root.pane ? "hintsPane" : root.filterOpen && !search.text ? "filterKeys"
+            : root.tab === "snippets" ? "hintsSnippets" : root.tab === "files" ? "hintsFiles" : "hints")
           font.pixelSize: Style.font.caption
           opacity: 0.55
         }
