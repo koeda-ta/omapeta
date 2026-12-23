@@ -37,7 +37,7 @@ class OmapetaTest(unittest.TestCase):
     def test_saved_files_are_private(self):
         self.app.toggle_pin(self.image)
         self.assertEqual(self.app.PINS.stat().st_mode & 0o077, 0)
-        self.assertEqual((self.app.IMAGES / "abc.png").stat().st_mode & 0o077, 0)
+        self.assertEqual((self.app.OWN / "images" / "abc.png").stat().st_mode & 0o077, 0)
 
     def test_texts_join_and_images_stay_apart(self):
         text = lambda value: {"type": "text", "text": value}
@@ -101,6 +101,135 @@ class OmapetaTest(unittest.TestCase):
             if kind != "avif":
                 size = subprocess.run(["magick", "identify", "-format", "%m %wx%h", made["path"]], capture_output=True, text=True).stdout
                 self.assertEqual(size, f"{kind.upper()} 40x20")
+
+    def secure_setup(self):
+        self.app.WORK = self.home / "work"
+        self.app.VIEW = self.app.WORK / "view"
+        self.app.TEMPORARY = self.app.WORK / "temporary.json"
+        self.app.WORK.mkdir()
+        self.app.STANDARD_IMAGES.mkdir(parents=True)
+        shot = self.app.STANDARD_IMAGES / "shot.png"
+        shot.write_bytes(b"secret-image")
+        self.app.HISTORY.write_text(json.dumps([
+            {"type": "text", "text": "secret-text"},
+            {"type": "image", "path": str(shot), "mime": "image/png", "capturedAt": "x"}]))
+        self.app.toggle_pin({"type": "image", "path": str(shot), "mime": "image/png"})
+        self.app.save_snippet({"type": "text", "text": "secret-snippet", "name": "n"})
+        self.ring = {}
+        vault = self.app.vault
+        vault._key = None
+        def ensure():
+            vault._key = self.ring.setdefault("key", os.urandom(32))
+        for name, fake in (("ensure_key", ensure), ("find_key", lambda: self.ring.get("key")),
+                           ("forget_key", self.ring.clear)):
+            patch = mock.patch.object(vault, name, fake)
+            patch.start()
+            self.addCleanup(patch.stop)
+        patch = mock.patch.object(self.app, "switch_standard")
+        self.switch = patch.start()
+        self.addCleanup(patch.stop)
+        return shot
+
+    def plain_on_disk(self):
+        """メモリ上の写しを除き、平文が残っているファイル。"""
+        return [path.name for path in self.home.rglob("*") if path.is_file()
+                and self.app.WORK not in path.parents and b"secret-" in path.read_bytes()]
+
+    def test_recording_encrypts_everything_and_can_go_back(self):
+        shot = self.secure_setup()
+        self.app.start_recording(None)
+        self.assertEqual(self.plain_on_disk(), [])
+        self.assertFalse(shot.exists())
+        data = self.app.load()
+        self.assertEqual(data["history"][0], {"type": "text", "text": "secret-text"})
+        # 再起動で写しが消えても、暗号化した側から戻る。
+        self.app.shutil.rmtree(self.app.VIEW)
+        data = self.app.load()
+        for entry in (data["history"][1], data["pins"][0]):
+            self.assertEqual(Path(entry["path"]).read_bytes(), b"secret-image")
+        self.assertEqual(self.app.key(data["history"][1]), self.app.key(data["pins"][0]))
+        self.app.stop_recording(None)
+        self.assertEqual([call.args[0] for call in self.switch.call_args_list], [False, False, True])
+        back = json.loads(self.app.HISTORY.read_text())
+        self.assertEqual(back[0]["text"], "secret-text")
+        self.assertEqual(Path(back[1]["path"]).read_bytes(), b"secret-image")
+        self.assertEqual(json.loads(self.app.SNIPPETS.read_text())[0]["text"], "secret-snippet")
+        self.assertEqual(Path(json.loads(self.app.PINS.read_text())[0]["path"]).read_bytes(), b"secret-image")
+        self.assertEqual(list(self.app.OWN.rglob("*.enc")), [])
+
+    def test_failed_switch_keeps_the_original_history(self):
+        shot = self.secure_setup()
+        with mock.patch.object(self.app, "move_own", side_effect=OSError):
+            with self.assertRaises(OSError):
+                self.app.start_recording(None)
+        self.assertEqual(self.switch.call_args.args, (True,))
+        self.assertTrue(shot.exists())
+        self.assertIn("secret-text", self.app.HISTORY.read_text())
+        self.assertFalse(self.app.secure())
+
+    def test_failed_return_keeps_recording_encrypted(self):
+        self.secure_setup()
+        self.app.start_recording(None)
+        def refuse(on):
+            if on:
+                raise OSError
+        self.switch.side_effect = refuse
+        with self.assertRaises(OSError):
+            self.app.stop_recording(None)
+        self.assertTrue(self.app.secure())
+        self.assertEqual(self.app.load()["history"][0]["text"], "secret-text")
+        self.assertEqual(self.app.load()["pins"][0]["type"], "image")
+        self.assertNotIn("secret", self.app.HISTORY.read_text())
+        self.assertNotIn(b"secret", self.app.SNIPPETS.read_bytes())
+
+    def test_missing_key_never_overwrites_history(self):
+        self.secure_setup()
+        self.app.start_recording(None)
+        before = self.app.RECORDS.read_bytes()
+        self.app.vault._key = None
+        self.ring.clear()
+        for call in (self.app.load, lambda: self.app.remember([(None, b"new")])):
+            with self.assertRaises(self.app.vault.Locked):
+                call()
+        self.assertEqual(self.app.RECORDS.read_bytes(), before)
+
+    def test_temporary_history_hides_the_rest_and_leaves_nothing(self):
+        self.secure_setup()
+        self.app.start_recording(None)
+        self.app.set_temporary(True)
+        self.app.remember([(None, b"secret-now")])
+        self.app.remember([("image/png", b"secret-pic")])
+        data = self.app.load()
+        self.assertEqual([entry["type"] for entry in data["history"]], ["image", "text"])
+        self.assertEqual(data["pins"], [])
+        self.assertEqual(self.plain_on_disk(), [])
+        self.app.set_temporary(False)
+        self.assertNotIn("secret-now", json.dumps(self.app.load()))
+        self.assertFalse((self.app.VIEW / "temporary").exists())
+
+    def test_forget_removes_one_or_all_but_keeps_pins(self):
+        self.secure_setup()
+        self.app.start_recording(None)
+        self.app.remember([(None, b"a"), (None, b"b"), (None, b"a")])
+        self.assertEqual([entry.get("text") for entry in self.app.load()["history"][:2]], ["a", "b"])
+        self.app.forget({"type": "text", "text": "a"})
+        self.assertEqual(self.app.load()["history"][0]["text"], "b")
+        self.app.forget(None)
+        self.assertEqual(self.app.load()["history"], [])
+        self.assertEqual(list((self.app.OWN / "history-images").glob("*")), [])
+        self.assertEqual(Path(self.app.load()["pins"][0]["path"]).read_bytes(), b"secret-image")
+
+    def test_settings_cannot_switch_recording_by_themselves(self):
+        self.app.save_settings({"record": True, "excluded": ["Foo ", ""]})
+        self.assertFalse(self.app.settings()["record"])
+        self.assertEqual(self.app.settings()["excluded"], ["foo"])
+
+    def test_focus_remembers_app_that_just_hid(self):
+        focus = self.app.recorder.Focus.__new__(self.app.recorder.Focus)
+        focus.lock, focus.live = self.app.recorder.threading.Lock(), True
+        focus.seen = [(10, "editor"), (20, "keepass"), (21, "browser")]
+        self.assertEqual(focus.since(20.5), {"keepass", "browser"})
+        self.assertEqual(focus.since(22), {"browser"})
 
     def test_save_image_creates_missing_folder(self):
         folder = self.home / "Pictures"

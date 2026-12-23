@@ -70,5 +70,18 @@
   "urlInfoNote": "Connects to the page of the URL you select. When off, nothing is sent over the network.",
   "doubleCopy": "Copy twice to edit",
   "doubleCopyNote": "Copying the same thing twice in a row opens the editor.",
-  "noFiltered": "Nothing matches this filter"
+  "noFiltered": "Nothing matches this filter",
+  "record": "Record with Omapeta (encrypted)",
+  "recordOffNote": "Omarchy's own clipboard is recording now, without encryption. Turning this on stops it, moves the history here encrypted, and deletes the original. App exclusions and temporary history become available.",
+  "recordOnNote": "History, pins and snippets are stored encrypted. Turning this off decrypts them and gives the history back to Omarchy's own clipboard.",
+  "recordSwitching": "Switching…",
+  "recordFailed": "Could not switch recording. Everything stays as it was",
+  "excluded": "Apps not to record",
+  "excludedNote": "Nothing copied in the selected apps is kept. Open apps are listed too.",
+  "temporaryOn": "Start temporary history",
+  "temporaryOff": "End temporary history and erase it",
+  "emptyTemporary": "Temporary history. What you copy now is erased when you end it",
+  "hintsTemporary": "Temporary history is on   Your usual history and pins are hidden   Ctrl+L End and erase",
+  "clearConfirm": "Press Shift+Delete again to erase all history (pins stay)",
+  "locked": "The key could not be read, so history cannot be shown"
 }

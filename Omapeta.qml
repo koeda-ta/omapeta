@@ -18,7 +18,7 @@ Item {
   property var marks: []
   property var snippets: []
   property var files: []
-  property var settings: ({ folders: [], urlInfo: false, doubleCopy: false })
+  property var settings: ({ folders: [], urlInfo: false, doubleCopy: false, record: false, excluded: [] })
   property var urlInfos: ({})
 
   // "history" / "snippets" / "files"
@@ -31,6 +31,13 @@ Item {
   property int filterLength: 0
   property bool filterAtMost: false
   property bool dragging: false
+  property bool settingsReady: false
+  // 鍵が読めず、履歴を出せない。
+  property bool locked: false
+  property bool temporary: false
+  property bool editNewest: false
+  // すべて消す操作は、もう一度押されるまで実行しない。
+  property bool clearing: false
   property int selectedIndex: 0
 
   // Super + Shift を押したまま V で選ぶ操作の状態。holding は開いたときの
@@ -90,6 +97,29 @@ Item {
     filterKind = ""
     filterLength = 0
     filterAtMost = false
+  }
+
+  function refresh(index) {
+    if (index) ocrDelay.restart()
+    if (loadProc.running) loadProc.again = true
+    else loadProc.running = true
+  }
+
+  function setTemporary(on) {
+    if (!settings.record) {
+      showPane("settings")
+      return
+    }
+    marks = []
+    temporary = on
+    history = []
+    pins = []
+    restart()
+    storeHelper.submit("temporary", on)
+  }
+
+  function forget(row) {
+    if (row && settings.record && tab === "history" && !row.pinned) storeHelper.submit("forget", row.entry)
   }
 
   function setFilter(kind) {
@@ -173,7 +203,7 @@ Item {
 
   function captureText() {
     close()
-    Quickshell.execDetached(["python3", script, "capture-text"])
+    Quickshell.execDetached(["python3", "-B", script, "capture-text"])
   }
 
   function pickColor() {
@@ -310,6 +340,8 @@ Item {
 
   function handleKey(event) {
     trackModifier(event.key, true)
+    var wasClearing = clearing
+    if (event.key !== Qt.Key_Shift) clearing = false
     var command = event.modifiers & (Qt.MetaModifier | Qt.ControlModifier)
     var shift = event.modifiers & Qt.ShiftModifier
     if (filterOpen && !search.text && !command && pickFilter(event)) {
@@ -338,6 +370,12 @@ Item {
     else if (command && event.key === Qt.Key_R) openUrl(activeRow)
     else if (command && event.key === Qt.Key_S) addSnippet(activeRow)
     else if (command && event.key === Qt.Key_N) { setTab("snippets"); addSnippet(null) }
+    else if (command && event.key === Qt.Key_L) setTemporary(!temporary)
+    else if (event.key === Qt.Key_Delete && settings.record && tab === "history" && (shift || search.cursorPosition === search.length)) {
+      if (!shift) forget(activeRow)
+      else if (wasClearing) storeHelper.submit("forget", null)
+      else clearing = true
+    }
     else if (command && event.key === Qt.Key_1) setTab("history")
     else if (command && event.key === Qt.Key_2) setTab("snippets")
     else if (command && event.key === Qt.Key_3) setTab("files")
@@ -363,37 +401,61 @@ Item {
     function pickColor(): void { root.pickColor() }
   }
 
-  // 履歴の記録は Omarchy 標準のクリップボードに任せ、ここでは読むだけにする。
+  // 標準のクリップボードが記録しているときは、そのファイルの変化を見て読み直す。
   FileView {
-    id: historyFile
-    path: root.home + "/.local/state/omarchy/clipboard-history.json"
+    path: root.settingsReady && !root.settings.record ? root.home + "/.local/state/omarchy/clipboard-history.json" : ""
     watchChanges: true
     printErrors: false
     onFileChanged: reload()
-    onLoaded: {
-      root.history = Entries.parseList(text())
-      root.rebuild()
-      ocrDelay.restart()
-    }
+    onLoaded: root.refresh(true)
   }
 
-  FileView {
-    id: pinsFile
-    path: root.ownDir + "/pins.json"
-    printErrors: false
-    onLoaded: {
-      root.pins = Entries.parseList(text())
-      root.rebuild()
+  // Omapeta が記録するときは、これが標準の代わりにコピーを見張る。
+  Process {
+    id: recordProc
+    running: root.settingsReady && root.settings.record && !recordRetry.running
+    command: ["setpriv", "--pdeathsig", "TERM", "python3", "-B", root.script, "record"]
+    stdout: SplitParser {
+      onRead: function(line) {
+        if (line === "double" && root.settings.doubleCopy && !root.opened) root.editNewest = true
+        if (line === "changed" || root.editNewest) root.refresh(line === "changed")
+      }
     }
+    onExited: if (root.settings.record) recordRetry.restart()
   }
 
-  FileView {
-    id: ocrFile
-    path: root.ownDir + "/ocr.json"
-    printErrors: false
-    onLoaded: {
-      root.ocr = Entries.parseOcr(text())
+  Timer { id: recordRetry; interval: 5000 }
+
+  Process {
+    id: loadProc
+    property bool again: false
+    command: ["python3", "-B", root.script, "load"]
+    stdout: StdioCollector { id: loaded }
+    onExited: function(code) {
+      if (again) {
+        again = false
+        Qt.callLater(function() { loadProc.running = true })
+        return
+      }
+      var data = null
+      try { data = JSON.parse(loaded.text) } catch (e) {}
+      if (code !== 0 || !data) {
+        if (!root.locked) root.notify(tr.t("locked"))
+        root.locked = true
+        return
+      }
+      root.locked = false
+      root.history = Entries.parseList(JSON.stringify(data.history))
+      root.pins = Entries.parseList(JSON.stringify(data.pins))
+      root.ocr = Entries.parseOcr(JSON.stringify(data.ocr))
+      root.snippets = Entries.parseSnippets(JSON.stringify(data.snippets))
+      root.temporary = data.temporary
       root.rebuild()
+      if (root.editNewest) {
+        root.editNewest = false
+        root.open("{}")
+        root.editRow(root.rows.find(function(row) { return !row.pinned }) || root.activeRow)
+      }
     }
   }
 
@@ -409,30 +471,24 @@ Item {
 
   Process {
     id: ocrProc
-    command: ["python3", root.script, "ocr"]
-    onExited: ocrFile.reload()
-  }
-
-  FileView {
-    id: snippetsFile
-    path: root.ownDir + "/snippets.json"
-    printErrors: false
-    onLoaded: {
-      root.snippets = Entries.parseSnippets(text())
-      root.rebuild()
-    }
+    command: ["python3", "-B", root.script, "ocr"]
+    onExited: root.refresh(false)
   }
 
   Process {
     id: settingsProc
     running: true
-    command: ["python3", root.script, "settings"]
-    stdout: StdioCollector { onStreamFinished: { try { root.settings = JSON.parse(text) } catch (e) {} } }
+    command: ["python3", "-B", root.script, "settings"]
+    stdout: StdioCollector { onStreamFinished: {
+      try { root.settings = JSON.parse(text) } catch (e) {}
+      root.settingsReady = true
+      root.refresh(true)
+    } }
   }
 
   Process {
     id: filesProc
-    command: ["python3", root.script, "files"]
+    command: ["python3", "-B", root.script, "files"]
     stdout: StdioCollector {
       onStreamFinished: {
         if (!root.opened) return
@@ -459,7 +515,7 @@ Item {
     id: copyWatch
     property string last: ""
     property double lastAt: 0
-    running: root.settings.doubleCopy
+    running: root.settings.doubleCopy && !root.settings.record
     command: ["setpriv", "--pdeathsig", "TERM", "wl-paste", "--watch", "sh", "-c",
       "[ \"$CLIPBOARD_STATE\" = data ] && head -c 8000000 | sha256sum"]
     stdout: SplitParser {
@@ -506,13 +562,13 @@ Item {
     id: storeHelper
     script: root.script
     onFinished: function(action, ok, result) {
-      if (action === "toggle-pin") pinsFile.reload()
-      else if (action === "settings-save" && result) {
+      if (result && result.folders) {
         root.settings = result
         if (!result.urlInfo) root.urlInfos = ({})
         if (root.tab === "files") filesProc.running = true
-      } else snippetsFile.reload()
-      if (!ok) root.notify(tr.t(action === "toggle-pin" ? "pinFailed" : "failed"))
+      }
+      root.refresh(action.startsWith("record-"))
+      if (!ok) root.notify(tr.t(action === "toggle-pin" ? "pinFailed" : action.startsWith("record-") ? "recordFailed" : "failed"))
     }
   }
 
@@ -616,6 +672,7 @@ Item {
           Row {
             id: icons
             anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+            Icon { iconText: "\u{F05F9}"; label: tr.t(root.temporary ? "temporaryOff" : "temporaryOn"); selected: root.temporary; onClicked: root.setTemporary(!root.temporary) }
             Icon { iconText: "\u{F113D}"; label: tr.t("captureText"); onClicked: root.captureText() }
             Icon { iconText: "\u{F020A}"; label: tr.t("pickColor"); onClicked: root.pickColor() }
             Icon { iconText: "\u{F0493}"; label: tr.t("settings"); selected: root.pane === "settings"; onClicked: root.pane === "settings" ? root.closePane() : root.showPane("settings") }
@@ -810,6 +867,9 @@ Item {
             visible: root.pane === "settings"
             strings: tr
             settings: root.settings
+            script: root.script
+            switching: storeHelper.running && storeHelper.action.startsWith("record-")
+            onRecord: function(on) { storeHelper.submit(on ? "record-on" : "record-off", null) }
             onSave: function(settings) { storeHelper.submit("settings-save", settings) }
           }
 
@@ -846,14 +906,14 @@ Item {
           visible: root.rows.length === 0 && !root.pane
           opacity: 0.7
           text: search.text ? tr.t("noMatches").arg(search.text)
-            : tr.t(root.tab === "snippets" ? "emptySnippets" : root.tab === "files" ? "emptyFiles" : root.filterKind || root.filterLength ? "noFiltered" : "empty")
+            : tr.t(root.tab === "snippets" ? "emptySnippets" : root.tab === "files" ? "emptyFiles" : root.locked ? "locked" : root.filterKind || root.filterLength ? "noFiltered" : root.temporary ? "emptyTemporary" : "empty")
         }
 
         PlainText {
           id: hints
           anchors.bottom: parent.bottom
           width: parent.width
-          text: tr.t(root.pane ? "hintsPane" : root.filterOpen && !search.text ? "filterKeys"
+          text: tr.t(root.clearing ? "clearConfirm" : root.temporary && !root.pane && root.tab === "history" ? "hintsTemporary" : root.pane ? "hintsPane" : root.filterOpen && !search.text ? "filterKeys"
             : root.tab === "snippets" ? "hintsSnippets" : root.tab === "files" ? "hintsFiles" : "hints")
           font.pixelSize: Style.font.caption
           opacity: 0.55

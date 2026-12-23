@@ -6,14 +6,62 @@ Item {
 
   required property var strings
   property var settings: ({ folders: [], urlInfo: false, doubleCopy: false })
+  required property string script
+  property bool switching: false
+  property var apps: []
   signal save(var settings)
+  signal record(bool on)
 
-  function begin() { folder.text = ""; folder.forceActiveFocus() }
+  function begin() { folder.text = ""; folder.forceActiveFocus(); if (settings.record) appsHelper.submit("apps", null) }
   function change(values) { save(Object.assign({}, settings, values)) }
 
+  function toggleApp(name) {
+    var names = settings.excluded
+    change({ excluded: names.indexOf(name) >= 0 ? names.filter(function(other) { return other !== name }) : names.concat([name]) })
+  }
+
+  Helper {
+    id: appsHelper
+    script: root.script
+    onFinished: function(action, ok, result) { if (ok && result) root.apps = result }
+  }
+
+  Flickable {
+  id: flick
+  anchors.fill: parent
+  clip: true
+  boundsBehavior: Flickable.StopAtBounds
+  contentHeight: body.implicitHeight
+
   Column {
-    width: parent.width
+    id: body
+    width: flick.width
     spacing: Style.spacing.md
+
+    Option {
+      label: root.strings.t("record")
+      note: root.strings.t(root.switching ? "recordSwitching" : root.settings.record ? "recordOnNote" : "recordOffNote")
+      on: root.settings.record
+      enabled: !root.switching
+      onToggled: root.record(!root.settings.record)
+    }
+
+    PlainText { visible: root.settings.record; text: root.strings.t("excluded"); font.bold: true }
+    PlainText { visible: root.settings.record; width: parent.width; text: root.strings.t("excludedNote"); wrapMode: Text.Wrap; font.pixelSize: Style.font.bodySmall; opacity: 0.75 }
+    Flow {
+      visible: root.settings.record
+      width: parent.width
+      spacing: Style.space(4)
+      Repeater {
+        model: root.settings.record ? root.settings.excluded.concat(root.apps.filter(function(name) { return root.settings.excluded.indexOf(name) < 0 })) : []
+        delegate: Action {
+          required property string modelData
+          text: modelData
+          selected: root.settings.excluded.indexOf(modelData) >= 0
+          onClicked: root.toggleApp(modelData)
+        }
+      }
+    }
 
     PlainText { text: root.strings.t("folders"); font.bold: true }
     Repeater {
@@ -46,6 +94,8 @@ Item {
 
     Option { label: root.strings.t("urlInfo"); note: root.strings.t("urlInfoNote"); on: root.settings.urlInfo; onToggled: root.change({ urlInfo: !root.settings.urlInfo }) }
     Option { label: root.strings.t("doubleCopy"); note: root.strings.t("doubleCopyNote"); on: root.settings.doubleCopy; onToggled: root.change({ doubleCopy: !root.settings.doubleCopy }) }
+  }
+
   }
 
   component Option: Item {

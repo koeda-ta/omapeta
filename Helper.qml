@@ -23,7 +23,7 @@ Process {
     queue = queue.slice(1)
     action = job.action
     payload = job.payload
-    command = ["python3", script, job.action]
+    command = ["python3", "-B", script, job.action]
     stdinEnabled = true
     running = true
   }

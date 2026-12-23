@@ -24,6 +24,12 @@ import urllib.parse
 import uuid
 from pathlib import Path
 
+# プラグインのフォルダに書き込むと、shell が変更とみなして読み込み直す。
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import recorder
+import vault
+
 os.umask(0o077)
 
 STATE = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state")
@@ -32,33 +38,105 @@ HISTORY = Path.home() / ".local/state/omarchy/clipboard-history.json"
 OWN = STATE / "omapeta"
 PINS = OWN / "pins.json"
 OCR = OWN / "ocr.json"
-IMAGES = OWN / "images"
 SNIPPETS = OWN / "snippets.json"
-SNIPPET_IMAGES = OWN / "snippet-images"
 SETTINGS = OWN / "settings.json"
 URI_LIST = "text/uri-list"
 URLS = OWN / "urls.json"
 # 変換した画像は作業用なので、再起動で消える場所に置く。
 WORK = Path(os.environ.get("XDG_RUNTIME_DIR") or OWN) / "omapeta"
+# 暗号化した画像を画面に出すための、復号した写し。メモリ上にだけ置く。
+VIEW = WORK / "view"
+
+# ここから下は、標準クリップボードの代わりに Omapeta が記録するときに使う。
+STANDARD = "omarchy.clipboard"
+STANDARD_IMAGES = STATE / "omarchy/clipboard-images"
+RECORDS = OWN / "history.json"
+# このファイルがある間は、一時的な履歴だけを使う。
+TEMPORARY = WORK / "temporary.json"
+LIMIT = 500
+IMAGE_BUDGET = 200 * 1024 * 1024
+EXCLUDED = ["1password", "bitwarden", "com.bitwarden.desktop", "org.keepassxc.keepassxc", "keepassxc",
+            "org.gnome.world.secrets", "org.gnome.seahorse.application", "proton pass", "enpass"]
+# 切り替え中だけ、設定より先に暗号化の有無を決める。
+FORCE_SECURE = None
+
+
+def secure():
+    if FORCE_SECURE is not None:
+        return FORCE_SECURE
+    return read_json(SETTINGS, {}).get("record") is True
 
 
 def read_json(path, default):
     try:
-        value = json.loads(path.read_text())
-    except (OSError, ValueError):
+        data = path.read_bytes()
+    except OSError:
+        return default
+    # 復号できないときは例外のまま止める。空とみなすと、次の保存で失われる。
+    if vault.is_sealed(data):
+        data = vault.unseal(data, path.name)
+    try:
+        value = json.loads(data)
+    except ValueError:
         return default
     return value if isinstance(value, type(default)) else default
 
 
-def write_json(path, value):
-    fd, tmp = tempfile.mkstemp(dir=OWN, prefix=".tmp-")
+def write_file(path, data):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=".tmp-")
     try:
-        with os.fdopen(fd, "w") as out:
-            json.dump(value, out, ensure_ascii=False)
+        with os.fdopen(fd, "wb") as out:
+            out.write(data)
         os.replace(tmp, path)
     except BaseException:
         os.unlink(tmp)
         raise
+
+
+def write_json(path, value, sealed=None):
+    data = json.dumps(value, ensure_ascii=False).encode()
+    if secure() if sealed is None else sealed:
+        data = vault.seal(data, path.name)
+    write_file(path, data)
+
+
+def image_name(data, suffix):
+    name = vault.digest(data) if secure() else hashlib.sha256(data).hexdigest()
+    return name + suffix
+
+
+def store_image(folder, name, data):
+    """画像をしまい、表示や貼り付けに使えるパスを返す。"""
+    if not secure():
+        write_file(OWN / folder / name, data)
+        return str(OWN / folder / name)
+    sealed = OWN / folder / (name + ".enc")
+    write_file(sealed, vault.seal(data, name))
+    if vault.unseal(sealed.read_bytes(), name) != data:
+        raise OSError("image was not saved")
+    write_file(VIEW / folder / name, data)
+    return str(VIEW / folder / name)
+
+
+def drop_image(path):
+    path = Path(path)
+    if path.parent.parent not in (OWN, VIEW):
+        return
+    path.unlink(missing_ok=True)
+    if path.parent.parent == VIEW:
+        (OWN / path.parent.name / (path.name + ".enc")).unlink(missing_ok=True)
+
+
+def reveal(entries):
+    """再起動で消えた復号済みの写しを作り直す。"""
+    for entry in entries:
+        path = Path(entry.get("path", "")) if entry.get("type") == "image" else None
+        if path and path.parent.parent == VIEW and not path.exists():
+            sealed = OWN / path.parent.name / (path.name + ".enc")
+            if sealed.exists():
+                write_file(path, vault.unseal(sealed.read_bytes(), path.name))
+    return entries
 
 
 def lock(name):
@@ -80,14 +158,12 @@ def toggle_pin(entry):
         if len(rest) < len(pins):
             write_json(PINS, rest)
             if entry["type"] == "image":
-                (IMAGES / Path(entry["path"]).name).unlink(missing_ok=True)
+                drop_image(next(pin["path"] for pin in pins if key(pin) == key(entry)))
             return
         if entry["type"] == "image":
             # 元の画像は履歴から押し出されると消えるので、複製を持つ。
-            IMAGES.mkdir(exist_ok=True)
             source = Path(entry["path"])
-            shutil.copyfile(source, IMAGES / source.name)
-            entry = {**entry, "path": str(IMAGES / source.name)}
+            entry = {**entry, "path": store_image("images", source.name, source.read_bytes())}
         write_json(PINS, [entry, *rest])
 
 
@@ -121,13 +197,14 @@ def index_images():
     if not shutil.which("tesseract"):
         return
     languages = ocr_languages()
-    if not languages:
+    # 一時的な履歴の文字は、どこにも残さない。
+    if not languages or TEMPORARY.exists():
         return
     with lock(".ocr.lock"):
         saved = read_json(OCR, {})
         known = saved.get("texts", {}) if saved.get("languages") == languages else {}
         images = {}
-        for entry in read_json(PINS, []) + read_json(HISTORY, []):
+        for entry in reveal(read_json(PINS, []) + saved_history()):
             if isinstance(entry, dict) and entry.get("type") == "image":
                 path = Path(entry.get("path", ""))
                 if path.is_file():
@@ -160,6 +237,8 @@ def settings():
         "folders": [str(path) for path in folders],
         "urlInfo": saved.get("urlInfo") is True,
         "doubleCopy": saved.get("doubleCopy") is True,
+        "record": saved.get("record") is True,
+        "excluded": [str(name) for name in saved.get("excluded", EXCLUDED)],
     }
 
 
@@ -173,7 +252,10 @@ def save_settings(value):
         "folders": folders,
         "urlInfo": value.get("urlInfo") is True,
         "doubleCopy": value.get("doubleCopy") is True,
-    })
+        # 記録の切り替えは中身の移し替えを伴うので、ここでは変えない。
+        "record": read_json(SETTINGS, {}).get("record") is True,
+        "excluded": sorted({str(name).strip().lower() for name in value.get("excluded", EXCLUDED)} - {""}),
+    }, sealed=False)
     if value.get("urlInfo") is not True:
         URLS.unlink(missing_ok=True)
     return settings()
@@ -206,11 +288,11 @@ def save_snippet(value):
         }
         if value["type"] == "image":
             source = Path(value["path"])
-            SNIPPET_IMAGES.mkdir(exist_ok=True)
-            target = SNIPPET_IMAGES / (item["id"] + source.suffix)
-            if source != target:
-                shutil.copyfile(source, target)
-            item |= {"path": str(target), "mime": value["mime"]}
+            name = item["id"] + source.suffix
+            path = str(source)
+            if source.parent not in (OWN / "snippet-images", VIEW / "snippet-images"):
+                path = store_image("snippet-images", name, source.read_bytes())
+            item |= {"path": path, "mime": value["mime"]}
         else:
             item["text"] = str(value["text"])
         if not item["name"]:
@@ -224,9 +306,7 @@ def delete_snippet(value):
         gone = next((item for item in snippets if item["id"] == value["id"]), None)
         write_json(SNIPPETS, [item for item in snippets if item is not gone])
         if gone and gone["type"] == "image":
-            path = Path(gone["path"])
-            if path.parent == SNIPPET_IMAGES:
-                path.unlink(missing_ok=True)
+            drop_image(gone["path"])
 
 
 FORMATS = {"png": "image/png", "jpeg": "image/jpeg", "webp": "image/webp", "avif": "image/avif"}
@@ -365,6 +445,8 @@ def url_info(value):
                 pass
     except (OSError, ValueError, http.client.HTTPException):
         pass
+    if TEMPORARY.exists():
+        return {**info, "url": url}
     with lock(".urls.lock"):
         cache = read_json(URLS, {})
         cache[name] = info
@@ -426,7 +508,253 @@ def paste(entries, copy_only):
         press_paste(mime)
 
 
+def saved_history():
+    return read_json(RECORDS if secure() else HISTORY, [])
+
+
+def load():
+    """画面に出すものをまとめて返す。一時的な履歴の間は、普段の履歴とピン留めを出さない。"""
+    temporary = secure() and TEMPORARY.exists()
+    history = read_json(TEMPORARY, []) if temporary else saved_history()
+    pins = [] if temporary else read_json(PINS, [])
+    return {
+        "history": reveal(history),
+        "pins": reveal(pins),
+        "snippets": reveal(read_json(SNIPPETS, [])),
+        "ocr": {} if temporary else read_json(OCR, {}),
+        "temporary": temporary,
+    }
+
+
+def captured_at():
+    try:
+        locale = subprocess.run(["omarchy-language", "locale"], capture_output=True, text=True).stdout.strip()
+        return subprocess.run(["date", "+%A %H:%M"], capture_output=True, text=True,
+                              env={**os.environ, "LC_TIME": locale}).stdout.strip()
+    except OSError:
+        return time.strftime("%H:%M")
+
+
+def trim(entries):
+    kept, used = [], 0
+    for entry in entries[:LIMIT]:
+        if entry["type"] == "image":
+            try:
+                used += Path(entry["path"]).stat().st_size
+            except OSError:
+                continue
+            if used > IMAGE_BUDGET and kept:
+                continue
+        kept.append(entry)
+    return kept
+
+
+def replace_history(path, old, new):
+    write_json(path, new, sealed=path != TEMPORARY)
+    alive = {entry["path"] for entry in new if entry["type"] == "image"}
+    for entry in old:
+        if entry["type"] == "image" and entry["path"] not in alive:
+            drop_image(entry["path"])
+
+
+def remember(items):
+    with lock(".history.lock"):
+        if not secure():
+            raise SystemExit("recording is off")
+        temporary = TEMPORARY.exists()
+        path = TEMPORARY if temporary else RECORDS
+        old = reveal(read_json(path, []))
+        new = old
+        for mime, data in items:
+            if mime:
+                name = image_name(data, "." + mime.split("/")[1].replace("jpeg", "jpg"))
+                if temporary:
+                    write_file(VIEW / "temporary" / name, data)
+                    place = str(VIEW / "temporary" / name)
+                else:
+                    place = store_image("history-images", name, data)
+                entry = {"type": "image", "mime": mime, "path": place, "capturedAt": captured_at()}
+            else:
+                entry = {"type": "text", "text": data.decode()}
+            new = [entry] + [other for other in new if key(other) != key(entry)]
+        replace_history(path, old, trim(new))
+
+
+def still_kept(item):
+    mime, data = item
+    entries = read_json(TEMPORARY, []) if TEMPORARY.exists() else saved_history()
+    if mime:
+        name = image_name(data, "." + mime.split("/")[1].replace("jpeg", "jpg"))
+        return any(entry["type"] == "image" and Path(entry["path"]).name == name for entry in entries)
+    return {"type": "text", "text": data.decode()} in entries
+
+
+def forget(entry):
+    """1 件、または None ですべてを履歴から消す。ピン留めと定型文は残す。"""
+    with lock(".history.lock"):
+        if not secure():
+            raise SystemExit("recording is off")
+        path = TEMPORARY if TEMPORARY.exists() else RECORDS
+        old = read_json(path, [])
+        replace_history(path, old, [other for other in old if key(other) != key(entry)] if entry else [])
+
+
+def set_temporary(on):
+    with lock(".history.lock"):
+        if on and secure():
+            if not TEMPORARY.exists():
+                write_json(TEMPORARY, [], sealed=False)
+        else:
+            TEMPORARY.unlink(missing_ok=True)
+            shutil.rmtree(VIEW / "temporary", ignore_errors=True)
+
+
+def switch_standard(on):
+    done = subprocess.run(["omarchy", "plugin", "enable" if on else "disable", STANDARD],
+                          capture_output=True, text=True, timeout=20)
+    if done.returncode:
+        raise OSError("could not switch " + STANDARD)
+
+
+def move_own(images_gone):
+    """ピン留めや定型文を、今の暗号化の有無に合わせて書き直す。"""
+    for path, folder in ((PINS, "images"), (SNIPPETS, "snippet-images")):
+        entries = reveal(read_json(path, []))
+        moved = []
+        for entry in entries:
+            if entry["type"] == "image":
+                source = Path(entry["path"])
+                data = source.read_bytes()
+                # ピン留めは履歴の同じ画像と重ならないよう、名前の付け方もそろえる。
+                name = image_name(data, source.suffix) if path == PINS else source.name
+                images_gone.append(str(source))
+                entry = {**entry, "path": store_image(folder, name, data)}
+            moved.append(entry)
+        if path.exists():
+            write_json(path, moved)
+            if read_json(path, []) != moved:
+                raise OSError("could not verify " + path.name)
+    for path in (OCR, URLS):
+        if path.exists():
+            write_json(path, read_json(path, {}))
+
+
+def start_recording(_):
+    global FORCE_SECURE
+    if secure():
+        return settings()
+    vault.ensure_key()
+    vault.cipher()
+    before = settings()
+    # 先に止めないと、移している間の記録が抜けたり、消した履歴が書き戻されたりする。
+    switch_standard(False)
+    FORCE_SECURE = True
+    gone = []
+    try:
+        with lock(".history.lock"):
+            time.sleep(0.3)
+            moved = []
+            for entry in read_json(HISTORY, []):
+                if entry.get("type") == "text" and isinstance(entry.get("text"), str):
+                    moved.append({"type": "text", "text": entry["text"]})
+                elif entry.get("type") == "image" and Path(entry.get("path", "")).is_file():
+                    source = Path(entry["path"])
+                    data = source.read_bytes()
+                    if source.parent == STANDARD_IMAGES:
+                        gone.append(str(source))
+                    moved.append({"type": "image", "mime": entry["mime"], "capturedAt": entry.get("capturedAt", ""),
+                                  "path": store_image("history-images", image_name(data, source.suffix), data)})
+            write_json(RECORDS, moved)
+            if read_json(RECORDS, []) != moved:
+                raise OSError("could not verify history")
+            move_own(gone)
+            write_json(SETTINGS, {**before, "record": True}, sealed=False)
+    except BaseException:
+        switch_standard(True)
+        raise
+    finally:
+        FORCE_SECURE = None
+    # 読み戻して確かめた後で、暗号化していない元を消す。
+    write_file(HISTORY, b"[]\n")
+    for path in gone:
+        Path(path).unlink(missing_ok=True)
+    return settings()
+
+
+def stop_recording(_):
+    global FORCE_SECURE
+    if not secure():
+        return settings()
+    set_temporary(False)
+    before = settings()
+    gone = []
+    # 標準が動いたままだと、戻した履歴を手元の古い内容で上書きしてしまう。
+    switch_standard(False)
+    time.sleep(0.3)
+    with lock(".history.lock"):
+        entries = reveal(read_json(RECORDS, []))
+        FORCE_SECURE = False
+        try:
+            moved = []
+            for entry in entries:
+                if entry["type"] == "image":
+                    source = Path(entry["path"])
+                    data = source.read_bytes()
+                    target = STANDARD_IMAGES / image_name(data, source.suffix)
+                    write_file(target, data)
+                    entry = {**entry, "path": str(target), "inode": str(target.stat().st_ino)}
+                    gone.append(str(source))
+                moved.append(entry)
+            write_file(HISTORY, json.dumps(moved, ensure_ascii=False, indent=2).encode() + b"\n")
+            if read_json(HISTORY, []) != moved:
+                raise OSError("could not verify history")
+            move_own(gone)
+            # 標準が戻ったことを確かめてから切り替える。逆だと、どちらも記録しない間ができる。
+            switch_standard(True)
+            write_json(SETTINGS, {**before, "record": False}, sealed=False)
+        except BaseException:
+            FORCE_SECURE = True
+            write_file(HISTORY, b"[]\n")
+            move_own([])
+            raise
+        finally:
+            FORCE_SECURE = None
+    for path in gone:
+        drop_image(path)
+    RECORDS.unlink(missing_ok=True)
+    vault.forget_key()
+    return settings()
+
+
+def open_apps(_):
+    found = subprocess.run(["hyprctl", "clients", "-j"], capture_output=True, text=True, timeout=5)
+    return sorted({str(window.get("class", "")).lower() for window in json.loads(found.stdout)} - {""})
+
+
+def record():
+    if not secure():
+        return
+    vault.key()
+    # 標準が別の理由で有効に戻っていると、暗号化しない履歴が二重に残る。
+    for _ in range(5):
+        try:
+            switch_standard(False)
+            break
+        except (OSError, subprocess.TimeoutExpired):
+            # shell の起動直後は、まだ受け付けないことがある。
+            time.sleep(1)
+    handle = open(OWN / ".recorder.lock", "w")
+    fcntl.flock(handle, fcntl.LOCK_EX)
+    recorder.watch(lambda: set(settings()["excluded"]), remember, still_kept,
+                   lambda word: print(word, flush=True))
+
+
 COMMANDS = {
+    "record-on": start_recording,
+    "record-off": stop_recording,
+    "temporary": set_temporary,
+    "forget": forget,
+    "apps": open_apps,
     "toggle-pin": toggle_pin,
     "snippet-save": save_snippet,
     "snippet-delete": delete_snippet,
@@ -447,6 +775,10 @@ def main():
     elif command == "capture-text":
         os.environ["OMARCHY_OCR_LANGS"] = ocr_languages() or "eng"
         os.execvp("omarchy-capture-text", ["omarchy-capture-text"])
+    elif command == "load":
+        print(json.dumps(load(), ensure_ascii=False))
+    elif command == "record":
+        record()
     elif command == "files":
         print(json.dumps(recent_files()))
     elif command == "settings":
@@ -456,7 +788,7 @@ def main():
         if result is not None:
             print(json.dumps(result))
     else:
-        sys.exit("usage: omapeta.py ocr|files|settings|" + "|".join(COMMANDS))
+        sys.exit("usage: omapeta.py ocr|load|record|capture-text|files|settings|" + "|".join(COMMANDS))
 
 
 if __name__ == "__main__":

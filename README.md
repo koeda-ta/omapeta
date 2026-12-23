@@ -15,6 +15,7 @@ Omarchy 用のクリップボード履歴パネルです。コピーした文章
 - **色を直して貼る**: HEX・RGB・HSL・OKLCH で貼れます。画面の色も拾えます
 - **画面の文字を読み取る**: 選んだ範囲の文字をコピーします
 - **ドラッグして渡す**: 項目をほかのアプリへドラッグできます
+- **暗号化・除外アプリ・一時的な履歴**: 設定で「Omapeta で記録する」をオンにすると使えます
 - **日本語入力に対応**: 検索欄で変換しながら入力できます
 
 ## 導入
@@ -51,8 +52,13 @@ o.bind("SUPER + SHIFT + V", "Omapeta", { ipc = "koeda.omapeta.hold" })
 | `Ctrl + T` | 絞り込み。続けて `T` 文章、`U` URL、`C` 色、`I` 画像、`F` ファイル、`A` すべて |
 | `Ctrl + 1` `2` `3` | 履歴・定型文・ファイルの切り替え |
 | `Space`（検索欄が空のとき） | 拡大表示 |
+| `Ctrl + L` | 一時的な履歴を始める・やめて消す（※） |
+| `Delete` | 履歴から 1 件消す（※） |
+| `Shift + Delete` を 2 回 | 履歴をすべて消す。ピン留めは残る（※） |
 | `Ctrl + Enter`（編集中） | 決定 |
 | `Esc` | 編集をやめる → 選択解除 → 検索を消す → 閉じる |
+
+※「Omapeta で記録する」がオンのときに使えます。
 
 右上のボタンで、画面の文字の読み取り、色の取得、設定ができます。キーを割り当てるなら、次の行を使います。キーは空いているものに変えてください。
 
@@ -68,6 +74,28 @@ o.bind("SUPER + ALT + C", "画面の色を取る", { ipc = "koeda.omapeta.pickCo
 
 文章と画像を混ぜて `Shift + Enter` でコピーした場合、クリップボードに残るのは最後のまとまりだけです。
 
+## Omapeta で記録する
+
+最初は Omarchy 標準のクリップボードが履歴を記録し、Omapeta はそれを読むだけです。標準の履歴は暗号化されません。
+
+設定（右上の歯車）で「Omapeta で記録する」をオンにすると、標準のクリップボードを止め、Omapeta が代わりに記録します。それまでの履歴は暗号化して移し、読み戻して確かめてから、元の履歴を消します。`python-cryptography` と `secret-tool`（`libsecret`）が要ります。
+
+- **暗号化**: 履歴・ピン留め・定型文・画像・画像から読み取った文字を暗号化します。設定（除外するアプリの名前やフォルダ）は暗号化しません
+- **記録しないアプリ**: 選んだアプリが前面にあるとき、または離れて 1 秒以内のコピーは残しません。主なパスワード管理アプリは最初から入っています。ブラウザの拡張機能は見分けられません
+- **一時的な履歴**: 使っている間は、普段の履歴とピン留めを隠します。やめるか、ログアウトすると消えます。その間に自分でピン留め・定型文に登録したものは残ります
+
+履歴は 500 件、画像は合計 200 MB までで、超えると古いものから消えます。
+
+暗号化の鍵は、デスクトップの鍵束（GNOME Keyring など）に置きます。守れるのは、保存先のフォルダだけを写し取られた場合です。**あなたの権限で動くほかのプログラムは防げません。** 鍵束にパスワードがない設定では、鍵束のファイルも一緒に写されると読まれます。鍵を失うと、履歴・ピン留め・定型文は戻せません。画面に出す画像の写しは、ログアウトで消えるメモリ上の場所に置きます。
+
+オンの間、標準のパネル（`Super + Ctrl + V`）は開きません。同じキーで Omapeta を開くには、`bindings.lua` に次の行を加えます。
+
+```lua
+o.rebind("SUPER + CTRL + V", "Omapeta", { ipc = "koeda.omapeta.hold" })
+```
+
+オフにすると暗号化を解き、履歴を標準のクリップボードに戻します。
+
 ## 更新と削除
 
 更新した後は、新しいコードを読み込むために shell を再起動します。
@@ -75,6 +103,8 @@ o.bind("SUPER + ALT + C", "画面の色を取る", { ipc = "koeda.omapeta.pickCo
 ```bash
 omarchy plugin update koeda.omapeta && omarchy restart shell
 ```
+
+「Omapeta で記録する」をオンにしている場合は、**先にオフにしてください**。そのまま削除すると、標準のクリップボードが止まったままになり、履歴も読めなくなります。
 
 削除するときは、`bindings.lua` に加えた行も消します。ピン留めや定型文は `~/.local/state/omapeta/` に残るので、不要なら手で消してください。
 
@@ -94,20 +124,17 @@ sudo pacman -S tesseract-data-jpn
 
 ## 保存する内容
 
-- 履歴の記録は Omarchy 標準のクリップボードが行います。Omapeta はそれを読むだけです
-- ピン留めした内容、定型文、設定、画像から読み取った文字、取得した URL の情報を `~/.local/state/omapeta/` に保存します。自分だけが読める権限ですが、**暗号化はしていません**
+- ピン留めした内容、定型文、設定、画像から読み取った文字、取得した URL の情報を `~/.local/state/omapeta/` に保存します。自分だけが読める権限です。「Omapeta で記録する」がオフのときは**暗号化しません**
 - 履歴から消えた画像の読み取り結果は、自動で消えます。ピン留めと定型文は、外すか消すまで残ります
 - 最初の設定では、外部への通信はしません。「URL のタイトルと説明を表示」をオンにしたときだけ、選んだ URL に接続します
 
-履歴の項目を消すには、標準のパネル（`Super + Ctrl + V`）を使います。
+「Omapeta で記録する」がオフのとき、履歴の項目を消すには標準のパネル（`Super + Ctrl + V`）を使います。
 
 ## 制限
 
 標準クリップボードの保存形式に依存するため、Omarchy の更新で動かなくなる可能性があります。Omarchy 4.6.1 で確認しています。
 
 まだ初期の版です。日本語入力の変換、日本語の画像内検索、複数の画像を続けて貼る動作は、十分に試せていません。
-
-次の機能はまだありません: 履歴の暗号化、記録しないアプリの指定、一時的な履歴。
 
 ## テスト
 
@@ -129,7 +156,9 @@ Install with the command under 導入, add the key binding shown there, then:
 - `Shift + ↑ ↓` or `Tab`: select several, `Enter`: paste, `Shift + Enter`: copy only
 - `Super + E`: edit, `Super + P`: pin, `Ctrl + S`: save as snippet, `Ctrl + T`: filter, `Esc`: back or close
 
-It reads the history kept by Omarchy's own clipboard. Pins, snippets and recognized text are stored unencrypted, readable only by you, in `~/.local/state/omapeta/`. Nothing is sent over the network unless you turn on page titles for URLs in settings. History encryption, app exclusions and temporary history are not available yet.
+It reads the history kept by Omarchy's own clipboard. By default pins, snippets and recognized text are stored unencrypted, readable only by you, in `~/.local/state/omapeta/`. Nothing is sent over the network unless you turn on page titles for URLs in settings. 
+
+Turn on "Record with Omapeta" in settings to replace Omarchy's clipboard recorder: history is stored encrypted, chosen apps are not recorded, and temporary history (`Ctrl + L`) leaves nothing behind. The key lives in your desktop keyring, so this does not protect against programs running as you. Turn it off before removing the plugin; that decrypts everything and hands the history back to Omarchy.
 
 ## ライセンス
 
