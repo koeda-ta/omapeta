@@ -56,9 +56,6 @@ figcaption b { color: var(--ink); }
 .side { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 2.5rem; align-items: center; }
 .edits, .pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2rem 1.75rem; align-items: start; }
 .edits > div { display: grid; gap: 1.75rem; }
-.more { margin: 1.75rem 0 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.75rem 2.5rem; }
-.more dt { font-weight: 700; }
-.more dd { margin: .25rem 0 0; }
 .keytable { margin-top: 1.5rem; width: 100%; border-collapse: collapse; }
 .keytable th, .keytable td { text-align: left; font-weight: 400; padding: .7rem 1rem .7rem 0; border-bottom: 1px solid var(--line); vertical-align: top; }
 .keytable th { width: 45%; }
@@ -72,7 +69,7 @@ figcaption b { color: var(--ink); }
 nav { display: flex; gap: 1.5rem; }
 footer { margin-top: 5rem; padding-block: 1.75rem 2.5rem; border-top: 1px solid var(--line); font-size: .9rem; display: flex; flex-wrap: wrap; gap: .5rem 1.5rem; }
 @media (max-width: 46rem) {
-  .side, .edits, .pair, .more { grid-template-columns: minmax(0, 1fr); }
+  .side, .edits, .pair { grid-template-columns: minmax(0, 1fr); }
   .side { gap: 1.5rem; }
   section { padding-top: 3.5rem; }
   .cmd button { min-width: 5rem; }
