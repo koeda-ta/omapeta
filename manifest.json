@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "koeda.omapeta",
+  "name": "Omapeta",
+  "version": "0.1.0",
+  "author": "koeda",
+  "license": "MIT",
+  "description": "Clipboard history with pins, multi-paste and search inside images",
+  "kinds": ["overlay"],
+  "keepLoaded": true,
+  "entryPoints": { "overlay": "Omapeta.qml" }
+}
