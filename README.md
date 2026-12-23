@@ -1,6 +1,6 @@
 # Omapeta
 
-![Omapeta の画面。左に履歴が並び、右に選んだ画像が大きく表示されている](preview.png)
+![履歴を移動して色を編集し、画像に写った番号で検索する様子](https://koeda-ta.github.io/omapeta/readme/history.gif)
 
 Omarchy 用のクリップボード履歴パネルです。コピーした文章や画像を探して、ペタッと貼れます。
 
@@ -17,6 +17,27 @@ Omarchy 用のクリップボード履歴パネルです。コピーした文章
 - **ドラッグして渡す**: 項目をほかのアプリへドラッグできます
 - **暗号化・除外アプリ・一時的な履歴**: 設定で「Omapeta で記録する」をオンにすると使えます
 - **日本語入力に対応**: 検索欄で変換しながら入力できます
+
+<table>
+<tr>
+<td width="50%" valign="top"><b>画像内の文字も検索</b><br><img src="https://koeda-ta.github.io/omapeta/readme/search.gif" alt="写っている番号「48213」を入力し、請求書の画像を見つける様子"></td>
+<td width="50%" valign="top"><b>定型文</b><br><img src="https://koeda-ta.github.io/omapeta/readme/fill.gif" alt="定型文の宛名に「山田」と入力し、文面ができあがる様子"></td>
+</tr>
+<tr>
+<td width="50%" valign="top"><b>まとめて貼り付け</b><br><img src="https://koeda-ta.github.io/omapeta/readme/multi.gif" alt="履歴の 3 件を選び、選んだ順に番号が付く様子"></td>
+<td width="50%" valign="top"><b>ピン留め</b><br><img src="https://koeda-ta.github.io/omapeta/readme/pin.gif" alt="色の項目をピン留めし、一覧の先頭に固定する様子"></td>
+</tr>
+<tr>
+<td width="50%" valign="top"><b>画像を変えて貼る</b><br><img src="https://koeda-ta.github.io/omapeta/readme/image.gif" alt="画像を縮小し、形式を WebP に変える様子"></td>
+<td width="50%" valign="top"><b>色を直して貼る</b><br><img src="https://koeda-ta.github.io/omapeta/readme/color.gif" alt="色相を動かして色を変え、貼り付ける形式を選ぶ様子"></td>
+</tr>
+<tr>
+<td width="50%" valign="top"><b>ドラッグして渡す</b><br><img src="https://koeda-ta.github.io/omapeta/readme/drag.gif" alt="履歴のコマンドをつかみ、端末に落とす様子"></td>
+<td width="50%" valign="top"><b>画面の文字を読み取る</b><br><img src="https://koeda-ta.github.io/omapeta/readme/capture.gif" alt="請求書の一部を囲み、写っている文字が履歴に入る様子"></td>
+</tr>
+</table>
+
+本物の画面を録り、1.8 倍速にしています。ほかの機能の動きは[紹介ページ](https://koeda-ta.github.io/omapeta/)で見られます。
 
 ## 導入
 
@@ -150,7 +171,11 @@ python3 tests/test_omapeta.py
 
 ## English
 
+![Moving through the history, editing a color, and searching by a number inside an image](https://koeda-ta.github.io/omapeta/readme/history-en.gif)
+
 Clipboard history panel for Omarchy: search (including text inside images, via Tesseract), filters, pins, multi-paste, snippets with `{{placeholders}}`, recent files, drag and drop, and editing of text, colors and images before pasting. The interface follows your Omarchy language (English and Japanese).
+
+See more of it in action on the [English page](https://koeda-ta.github.io/omapeta/en/).
 
 Install with the command under 導入, add the key binding shown there, then:
 
