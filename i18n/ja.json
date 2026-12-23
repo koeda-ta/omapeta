@@ -6,7 +6,7 @@
   "imageFrom": "画像 · %1",
   "files": { "other": "%1 個のファイル" },
   "marked": { "other": "%1 件を選択中" },
-  "hints": "Enter 貼り付け   Shift+Enter コピー   Tab 選択   Ctrl+P ピン留め   Esc 閉じる",
+  "hints": "Enter 貼り付け   Shift+Enter コピー   Shift+↑↓ 複数選択   Super+P ピン留め   Esc 閉じる",
   "pinFailed": "ピン留めを保存できませんでした",
   "pasteFailed": "貼り付けできませんでした"
 }

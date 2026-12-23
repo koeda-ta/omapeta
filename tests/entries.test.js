@@ -41,3 +41,11 @@ test("長い項目は表示だけ切り、貼り付ける内容は残す", () =>
   assert.equal(row.text.length, 8192)
   assert.equal(row.entry.text.length, 20000)
 })
+
+test("範囲選択は上から順に加わり、戻ると縮む", () => {
+  const rows = E.rows(["a", "b", "c", "d"].map(text), [], {}, "", 100)
+  const base = [{ key: "text:c", entry: text("c") }]
+  assert.deepEqual(keys(E.markRange([], rows, 2, 0)), ["text:a", "text:b", "text:c"])
+  assert.deepEqual(keys(E.markRange([], rows, 2, 1)), ["text:b", "text:c"])
+  assert.deepEqual(keys(E.markRange(base, rows, 1, 3)), ["text:c", "text:b", "text:d"])
+})

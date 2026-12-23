@@ -112,5 +112,13 @@ function rows(history, pins, ocr, query, limit) {
   return out
 }
 
+// 起点から今の行までを、画面の上から順に選択へ加える。
+function markRange(base, rows, anchor, current) {
+  var range = rows.slice(Math.min(anchor, current), Math.max(anchor, current) + 1)
+  return base.concat(range.filter(function(row) {
+    return !base.some(function(mark) { return mark.key === row.key })
+  }).map(function(row) { return { key: row.key, entry: row.entry } }))
+}
+
 if (typeof module !== "undefined")
-  module.exports = { parseList: parseList, parseOcr: parseOcr, key: key, rows: rows, baseName: baseName }
+  module.exports = { parseList: parseList, parseOcr: parseOcr, key: key, rows: rows, markRange: markRange, baseName: baseName }

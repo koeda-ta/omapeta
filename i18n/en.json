@@ -6,7 +6,7 @@
   "imageFrom": "Image · %1",
   "files": { "one": "%1 file", "other": "%1 files" },
   "marked": { "one": "%1 selected", "other": "%1 selected" },
-  "hints": "Enter Paste   Shift+Enter Copy   Tab Select   Ctrl+P Pin   Esc Close",
+  "hints": "Enter Paste   Shift+Enter Copy   Shift+↑↓ Select more   Super+P Pin   Esc Close",
   "pinFailed": "Could not save the pin",
   "pasteFailed": "Could not paste"
 }

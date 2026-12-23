@@ -12,8 +12,10 @@ Omarchy 用のクリップボード履歴パネルです。コピーした文章
 `omarchy-shell shell toggle koeda.omapeta` で開きます。キーに割り当てるには、`~/.config/hypr/bindings.lua` に次の行を加えます。
 
 ```lua
-o.bind("SUPER + SHIFT + V", "Omapeta", { panel = "koeda.omapeta" })
+o.bind("SUPER + SHIFT + V", "Omapeta", { ipc = "koeda.omapeta.hold" })
 ```
+
+片手で貼るには、`Super + Shift` を押したまま `V` を続けて押して選び、指を離します。1 回だけ押して離すと、貼り付けずに開いたままになります。
 
 | キー | 動作 |
 |---|---|
@@ -21,8 +23,9 @@ o.bind("SUPER + SHIFT + V", "Omapeta", { panel = "koeda.omapeta" })
 | `↑` `↓` | 移動 |
 | `Enter` | 貼り付け |
 | `Shift + Enter` | コピーだけする |
-| `Tab` / `Ctrl + クリック` | 複数選択 |
-| `Ctrl + P` | ピン留め・解除 |
+| `Shift + ↑` `↓` | 続けて複数選択 |
+| `Tab` / `Ctrl + クリック` | 1 件ずつ選択 |
+| `Super + P`（`Ctrl + P` も可） | ピン留め・解除 |
 | `Esc` | 選択解除 → 検索を消す → 閉じる |
 
 文章と画像を混ぜて `Shift + Enter` でコピーした場合、クリップボードに残るのは最後のまとまりだけです。

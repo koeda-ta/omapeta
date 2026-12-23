@@ -18,6 +18,17 @@ Item {
   property var marks: []
   property int selectedIndex: 0
 
+  // Super + Shift を押したまま V で選ぶ操作の状態。holding は開いたときの
+  // キーがまだ離されていない間、cycled はその間に V で動かした後だけ true。
+  property bool holding: false
+  property bool cycled: false
+  property bool superHeld: false
+  property bool shiftHeld: false
+
+  // Shift + ↑↓ の起点と、範囲選択を始める前からの選択。
+  property int rangeAnchor: -1
+  property var rangeBase: []
+
   readonly property var activeRow: rows[selectedIndex] || null
   readonly property string home: Quickshell.env("HOME")
   readonly property string ownDir: (Quickshell.env("XDG_STATE_HOME") || home + "/.local/state") + "/omapeta"
@@ -30,16 +41,23 @@ Item {
 
   function open(payloadJson) {
     marks = []
-    selectedIndex = 0
+    rangeAnchor = -1
+    holding = false
+    cycled = false
     search.text = ""
+    rows = []
     opened = true
     rebuild()
+    // ピンは上に置いたまま、最新の履歴から選び始める。
+    selectedIndex = Math.max(0, rows.findIndex(function(row) { return !row.pinned }))
     pointerGate.reset()
     Qt.callLater(function() { search.forceActiveFocus() })
   }
 
   function close() {
     opened = false
+    holding = false
+    cycled = false
     // 閉じている間、コピー内容の写しを画面用に持ち続けない。
     rows = []
     marks = []
@@ -48,6 +66,37 @@ Item {
   function toggle() {
     if (opened) close()
     else open("{}")
+  }
+
+  // Super + Shift + V が押されるたびに呼ばれる。
+  function hold() {
+    if (!opened) {
+      open("{}")
+      holding = true
+      superHeld = true
+      shiftHeld = true
+    } else if (holding) {
+      cycled = true
+      step(1)
+    } else {
+      close()
+    }
+  }
+
+  function trackModifier(key, pressed) {
+    var isSuper = key === Qt.Key_Super_L || key === Qt.Key_Super_R || key === Qt.Key_Meta
+    if (!isSuper && key !== Qt.Key_Shift) return
+    if (pressed) {
+      // 開いた直後に離したことを取り逃しても、押し直しを続きと誤解しない。
+      if (!cycled) holding = false
+      return
+    }
+    if (isSuper) superHeld = false
+    else shiftHeld = false
+    if (!holding || superHeld || shiftHeld) return
+    // 両方離れてから貼る。押されたままだと別のショートカットになる。
+    holding = false
+    if (cycled) send("paste", activeRow)
   }
 
   function rebuild() {
@@ -61,6 +110,7 @@ Item {
 
   function select(index) {
     if (rows.length === 0) return
+    rangeAnchor = -1
     pointerGate.reset()
     selectedIndex = Math.max(0, Math.min(index, rows.length - 1))
     list.positionViewAtIndex(selectedIndex, ListView.Contain)
@@ -70,12 +120,25 @@ Item {
     if (rows.length > 0) select((selectedIndex + delta + rows.length) % rows.length)
   }
 
+  function selectRange(delta) {
+    if (rows.length === 0) return
+    if (rangeAnchor < 0) {
+      rangeAnchor = selectedIndex
+      rangeBase = marks
+    }
+    var anchor = rangeAnchor
+    select(selectedIndex + delta)
+    rangeAnchor = anchor
+    marks = Entries.markRange(rangeBase, rows, anchor, selectedIndex)
+  }
+
   function markNumber(key) {
     return marks.findIndex(function(mark) { return mark.key === key }) + 1
   }
 
   function toggleMark(row) {
     if (!row) return
+    rangeAnchor = -1
     marks = markNumber(row.key)
       ? marks.filter(function(mark) { return mark.key !== row.key })
       : marks.concat([{ key: row.key, entry: row.entry }])
@@ -97,22 +160,28 @@ Item {
   }
 
   function handleKey(event) {
-    var ctrl = event.modifiers & Qt.ControlModifier
+    trackModifier(event.key, true)
+    var command = event.modifiers & (Qt.MetaModifier | Qt.ControlModifier)
+    var shift = event.modifiers & Qt.ShiftModifier
     if (event.key === Qt.Key_Escape) {
-      if (marks.length) marks = []
+      if (marks.length) {
+        marks = []
+        rangeAnchor = -1
+      }
       else if (search.text) search.text = ""
       else close()
     } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
-      send(event.modifiers & Qt.ShiftModifier ? "copy" : "paste", activeRow)
+      if (holding) cycled = true
+      else send(shift ? "copy" : "paste", activeRow)
     } else if (event.key === Qt.Key_Tab) {
       toggleMark(activeRow)
       select(selectedIndex + 1)
     } else if (event.key === Qt.Key_Backtab) {
       toggleMark(activeRow)
       select(selectedIndex - 1)
-    } else if (ctrl && event.key === Qt.Key_P) togglePin(activeRow)
-    else if (event.key === Qt.Key_Up) step(-1)
-    else if (event.key === Qt.Key_Down) step(1)
+    } else if (command && event.key === Qt.Key_P) togglePin(activeRow)
+    else if (event.key === Qt.Key_Up) shift ? selectRange(-1) : step(-1)
+    else if (event.key === Qt.Key_Down) shift ? selectRange(1) : step(1)
     else if (event.key === Qt.Key_PageUp) select(selectedIndex - 6)
     else if (event.key === Qt.Key_PageDown) select(selectedIndex + 6)
     else return
@@ -120,6 +189,11 @@ Item {
   }
 
   Commons.Translations { id: strings; directory: Qt.resolvedUrl("i18n") }
+
+  IpcHandler {
+    target: "koeda.omapeta"
+    function hold(): void { root.hold() }
+  }
 
   // 履歴の記録は Omarchy 標準のクリップボードに任せ、ここでは読むだけにする。
   FileView {
@@ -254,7 +328,9 @@ Item {
             font.pixelSize: Style.font.heading
             Keys.priority: Keys.BeforeItem
             Keys.onPressed: function(event) { root.handleKey(event) }
+            Keys.onReleased: function(event) { if (!event.isAutoRepeat) root.trackModifier(event.key, false) }
             onTextChanged: {
+              root.rangeAnchor = -1
               root.rows = []
               root.selectedIndex = 0
               root.rebuild()
