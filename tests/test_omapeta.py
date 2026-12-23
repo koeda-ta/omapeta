@@ -60,6 +60,34 @@ class OmapetaTest(unittest.TestCase):
             self.app.index_images()
             self.assertEqual(json.loads(self.app.OCR.read_text())["texts"], {})
 
+    def test_ocr_reads_again_when_the_method_changes(self):
+        self.app.HISTORY.parent.mkdir(parents=True)
+        self.app.HISTORY.write_text(json.dumps([self.image]))
+        self.app.OCR.parent.mkdir(parents=True, exist_ok=True)
+        self.app.OCR.write_text(json.dumps({"languages": "eng", "texts": {"abc.png": "old"}}))
+        with mock.patch.object(self.app, "ocr_languages", return_value="eng"), \
+             mock.patch.object(self.app.shutil, "which", return_value="x"), \
+             mock.patch.object(self.app, "read_image", return_value="new"):
+            self.app.index_images()
+        self.assertEqual(json.loads(self.app.OCR.read_text())["texts"], {"abc.png": "new"})
+
+    def test_image_is_read_both_ways(self):
+        with mock.patch.object(self.app, "enlarged", return_value=b"big"), \
+             mock.patch.object(self.app, "run_tesseract", side_effect=["a", "b"]):
+            self.assertEqual(self.app.read_image("x.png", "eng"), "a\nb")
+        with mock.patch.object(self.app, "enlarged", return_value=b""), \
+             mock.patch.object(self.app, "run_tesseract", return_value="b") as run:
+            self.assertEqual(self.app.read_image("x.png", "eng"), "b")
+            self.assertEqual(run.call_count, 1)
+
+    def test_missing_japanese_data_is_reported_unless_languages_were_chosen(self):
+        with mock.patch.dict(self.app.os.environ):
+            self.app.os.environ.pop("OMARCHY_OCR_LANGS", None)
+            self.assertFalse(self.app.reads_japanese("eng"))
+            self.assertTrue(self.app.reads_japanese("jpn+eng"))
+            self.app.os.environ["OMARCHY_OCR_LANGS"] = "eng"
+            self.assertTrue(self.app.reads_japanese("eng"))
+
     def test_snippet_is_saved_edited_and_deleted(self):
         self.app.save_snippet({"type": "image", "path": str(self.source), "mime": "image/png", "name": "印", "folder": "仕事"})
         item = json.loads(self.app.SNIPPETS.read_text())[0]

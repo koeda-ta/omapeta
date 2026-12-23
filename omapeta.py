@@ -38,6 +38,9 @@ HISTORY = Path.home() / ".local/state/omarchy/clipboard-history.json"
 OWN = STATE / "omapeta"
 PINS = OWN / "pins.json"
 OCR = OWN / "ocr.json"
+# 読み取り方を変えたら増やす。前の方法で読んだ文字は読み直す。
+OCR_METHOD = 2
+OCR_PIXELS = 16_000_000
 SNIPPETS = OWN / "snippets.json"
 SETTINGS = OWN / "settings.json"
 URI_LIST = "text/uri-list"
@@ -180,17 +183,41 @@ def ocr_languages():
     return "+".join(sorted(found, key=lambda lang: (lang != "jpn", lang)))
 
 
-def read_image(path, languages):
+def run_tesseract(source, languages, layout, data=None):
     try:
         result = subprocess.run(
-            ["nice", "-n", "19", "tesseract", str(path), "stdout",
-             "-l", languages, "--psm", "3", "--dpi", "150"],
-            capture_output=True, timeout=60,
+            ["nice", "-n", "19", "tesseract", source, "stdout",
+             "-l", languages, "--psm", layout, "--dpi", "150"],
+            input=data, capture_output=True, timeout=60,
             env={**os.environ, "OMP_THREAD_LIMIT": "1"},
         )
     except subprocess.TimeoutExpired:
         return ""
     return result.stdout.decode("utf-8", "replace").strip()[:20000]
+
+
+def enlarged(path):
+    """小さい文字を読めるように、白黒で 2 倍にした画像を返す。大きな画像は拡大を控える。"""
+    source = f"{path}[0]"
+    try:
+        size = subprocess.run(["magick", "identify", "-format", "%w %h", source],
+                              capture_output=True, text=True, timeout=30).stdout.split()
+        scale = min(2, max(1, (OCR_PIXELS / (int(size[0]) * int(size[1]))) ** 0.5))
+        # 16 bit のままだと Tesseract が読めない。
+        return subprocess.run(
+            ["nice", "-n", "19", "magick", "-limit", "thread", "1", source, "-background", "white",
+             "-alpha", "remove", "-colorspace", "Gray", "-resize", f"{scale * 100:.0f}%", "-depth", "8", "pgm:-"],
+            capture_output=True, timeout=60, check=True).stdout
+    except (OSError, ValueError, IndexError, ZeroDivisionError, subprocess.SubprocessError):
+        return b""
+
+
+def read_image(path, languages):
+    # 片方だけでは読み落とす画像があるので、2 通りで読んで両方を検索の対象にする。
+    larger = enlarged(path)
+    found = [run_tesseract("stdin", languages, "11", larger) if larger else "",
+             run_tesseract(str(path), languages, "3")]
+    return "\n".join(text for text in found if text)
 
 
 def index_images():
@@ -202,7 +229,8 @@ def index_images():
         return
     with lock(".ocr.lock"):
         saved = read_json(OCR, {})
-        known = saved.get("texts", {}) if saved.get("languages") == languages else {}
+        about = {"languages": languages, "method": OCR_METHOD}
+        known = saved.get("texts", {}) if all(saved.get(name) == value for name, value in about.items()) else {}
         images = {}
         for entry in reveal(read_json(PINS, []) + saved_history()):
             if isinstance(entry, dict) and entry.get("type") == "image":
@@ -211,12 +239,12 @@ def index_images():
                     images.setdefault(path.name, path)
         # 履歴から消えた画像の文字は、ここで一緒に消える。
         texts = {name: known[name] for name in images if name in known}
-        if saved != {"languages": languages, "texts": texts}:
-            write_json(OCR, {"languages": languages, "texts": texts})
+        if saved != {**about, "texts": texts}:
+            write_json(OCR, {**about, "texts": texts})
         for name, path in images.items():
             if name not in texts:
                 texts[name] = read_image(path, languages)
-                write_json(OCR, {"languages": languages, "texts": texts})
+                write_json(OCR, {**about, "texts": texts})
 
 
 def user_dir(name):
@@ -512,16 +540,25 @@ def saved_history():
     return read_json(RECORDS if secure() else HISTORY, [])
 
 
+def reads_japanese(languages):
+    """日本語の読み取りデータが足りないときだけ False。言語を自分で選んでいる人には知らせない。"""
+    if os.environ.get("OMARCHY_OCR_LANGS"):
+        return True
+    return "jpn" in languages.split("+") if languages else shutil.which("tesseract") is not None
+
+
 def load():
     """画面に出すものをまとめて返す。一時的な履歴の間は、普段の履歴とピン留めを出さない。"""
     temporary = secure() and TEMPORARY.exists()
     history = read_json(TEMPORARY, []) if temporary else saved_history()
     pins = [] if temporary else read_json(PINS, [])
+    ocr = {} if temporary else read_json(OCR, {})
     return {
         "history": reveal(history),
         "pins": reveal(pins),
         "snippets": reveal(read_json(SNIPPETS, [])),
-        "ocr": {} if temporary else read_json(OCR, {}),
+        "ocr": ocr,
+        "readsJapanese": temporary or reads_japanese(ocr.get("languages", "")),
         "temporary": temporary,
     }
 

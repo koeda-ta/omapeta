@@ -14,6 +14,9 @@ Item {
   property var history: []
   property var pins: []
   property var ocr: ({})
+  property bool readsJapanese: true
+  // 日本語の画面で読み取りデータがないと、日本語が無関係な英字として読まれる。
+  readonly property bool needsJapanese: Commons.I18n.language === "ja" && !readsJapanese
   property var rows: []
   property var marks: []
   property var snippets: []
@@ -448,6 +451,7 @@ Item {
       root.history = Entries.parseList(JSON.stringify(data.history))
       root.pins = Entries.parseList(JSON.stringify(data.pins))
       root.ocr = Entries.parseOcr(JSON.stringify(data.ocr))
+      root.readsJapanese = data.readsJapanese !== false
       root.snippets = Entries.parseSnippets(JSON.stringify(data.snippets))
       root.temporary = data.temporary
       root.rebuild()
@@ -761,6 +765,7 @@ Item {
             strings: tr
             pointer: pointerGate
             expanded: root.expanded
+            showsOcr: !root.needsJapanese
             current: index === root.selectedIndex
             mark: root.markNumber(modelData.key)
             info: modelData.kind === "url" ? root.urlInfos[modelData.text.trim()] || null : null
@@ -914,7 +919,7 @@ Item {
           anchors.bottom: parent.bottom
           width: parent.width
           text: tr.t(root.clearing ? "clearConfirm" : root.temporary && !root.pane && root.tab === "history" ? "hintsTemporary" : root.pane ? "hintsPane" : root.filterOpen && !search.text ? "filterKeys"
-            : root.tab === "snippets" ? "hintsSnippets" : root.tab === "files" ? "hintsFiles" : "hints")
+            : root.tab === "snippets" ? "hintsSnippets" : root.tab === "files" ? "hintsFiles" : root.needsJapanese && root.activeRow && root.activeRow.kind === "image" ? "hintsNoJapanese" : "hints")
           font.pixelSize: Style.font.caption
           opacity: 0.55
         }

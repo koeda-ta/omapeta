@@ -11,6 +11,7 @@
     "other": "%1 件を選択中"
   },
   "hints": "Enter 貼り付け   Shift+↑↓ 複数選択   Super+E 編集   Super+P ピン留め   Ctrl+S 定型文に登録   Ctrl+T 絞り込み   Space 拡大",
+  "hintsNoJapanese": "日本語の画像も検索するには、端末で sudo pacman -S tesseract-data-jpn を実行し、何かをコピーしてください",
   "pinFailed": "ピン留めを保存できませんでした",
   "pasteFailed": "貼り付けできませんでした",
   "tabHistory": "履歴",

@@ -120,6 +120,8 @@ omarchy plugin remove koeda.omapeta
 sudo pacman -S tesseract-data-jpn
 ```
 
+小さい文字も読めるように、1 枚を 2 通りの方法で読みます。それでも読み落とすことはあります。
+
 使う言語を絞るには、環境変数 `OMARCHY_OCR_LANGS` に `jpn+eng` のように指定します。
 
 ## 保存する内容

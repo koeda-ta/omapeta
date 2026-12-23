@@ -17,6 +17,7 @@ Rectangle {
   property var pointer
   property var info: null
 
+  property bool showsOcr: true
   signal hovered()
   signal clicked(var mouse)
   signal pinToggled()
@@ -105,7 +106,7 @@ Rectangle {
         var data = root.modelData
         if (data.title && !(root.expanded && data.text && data.snippet)) return data.title
         if (data.kind === "image")
-          return data.ocrText || (data.entry.capturedAt ? root.strings.t("imageFrom").arg(data.entry.capturedAt) : root.strings.t("image"))
+          return (root.showsOcr && data.ocrText) || (data.entry.capturedAt ? root.strings.t("imageFrom").arg(data.entry.capturedAt) : root.strings.t("image"))
         if (data.kind === "file")
           return data.fileCount === 1 ? Entries.baseName(data.text) : root.strings.tn("files", data.fileCount).arg(Commons.I18n.formatNumber(data.fileCount))
         return root.expanded ? data.text.trim() : data.text.trim().replace(/\s+/g, " ")

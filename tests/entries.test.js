@@ -84,3 +84,8 @@ test("色を読み取り、形式を変える", () => {
   assert.equal(C.parse("rgb(a b c)"), null)
   assert.equal(C.parse("#12345"), null)
 })
+
+test("読み取った日本語の字間を詰め、英単語の間は残す", () => {
+  assert.equal(E.tidy("明 日 の 打 ち 合 わ せ\nInvoice number 48213"), "明日の打ち合わせ Invoice number 48213")
+  assert.equal(E.tidy("④⑧②①③ と ①"), "48213 と ①")
+})

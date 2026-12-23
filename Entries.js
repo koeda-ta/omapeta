@@ -97,6 +97,12 @@ function passes(entry, kind, filter) {
   var count = entry.text.replace(/\s+/g, "").length
   return filter.atMost ? count <= filter.length : count >= filter.length
 }
+// 一覧で読めるように、日本語の文字間の空白を詰め、①⑤ のように続く丸数字を戻す。
+function tidy(text) {
+  return String(text || "").replace(/\s+/g, " ").trim()
+    .replace(/([\u3000-\u30ff\u3400-\u9fff\uff00-\uffef]) (?=[\u3000-\u30ff\u3400-\u9fff\uff00-\uffef])/g, "$1")
+    .replace(/[\u2460-\u2473]{2,}/g, function(run) { return run.normalize("NFKC") })
+}
 
 // ピンを先頭に、残りを新しい順に並べる。
 function rows(history, pins, ocr, query, limit, filter) {
@@ -118,7 +124,7 @@ function rows(history, pins, ocr, query, limit, filter) {
       kind: kind,
       fileCount: paths.length,
       text: paths.length ? paths.join("\n") : entry.type === "text" ? entry.text.slice(0, TEXT_LIMIT) : "",
-      ocrText: ocrText.replace(/\s+/g, " ").trim(),
+      ocrText: tidy(ocrText),
       imagePath: entry.type === "image" ? entry.path
         : paths.length === 1 && /\.(png|jpe?g|webp|gif|bmp)$/i.test(paths[0]) ? paths[0] : ""
     })
@@ -208,4 +214,4 @@ function markRange(base, rows, anchor, current) {
 if (typeof module !== "undefined")
   module.exports = { parseList: parseList, parseOcr: parseOcr, key: key, rows: rows, markRange: markRange, baseName: baseName,
     snippetRows: snippetRows, parseSnippets: parseSnippets, fileRows: fileRows,
-    placeholders: placeholders, fill: fill }
+    placeholders: placeholders, fill: fill, tidy: tidy }

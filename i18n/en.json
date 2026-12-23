@@ -13,6 +13,7 @@
     "other": "%1 selected"
   },
   "hints": "Enter Paste   Shift+↑↓ Select more   Super+E Edit   Super+P Pin   Ctrl+S Save as snippet   Ctrl+T Filter   Space Expand",
+  "hintsNoJapanese": "To search Japanese text in images, run sudo pacman -S tesseract-data-jpn in a terminal, then copy something",
   "pinFailed": "Could not save the pin",
   "pasteFailed": "Could not paste",
   "tabHistory": "History",
