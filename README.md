@@ -1,6 +1,6 @@
 # Omapeta
 
-![Omapeta の画面](preview.png)
+![Omapeta の画面。左に履歴が並び、右に選んだ画像が大きく表示されている](preview.png)
 
 Omarchy 用のクリップボード履歴パネルです。コピーした文章や画像を探して、ペタッと貼れます。
 
