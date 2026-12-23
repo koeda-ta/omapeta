@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Omapeta｜Omarchy 用クリップボード履歴</title>
-<meta name="description" content="コピーした文章や画像を探して、ペタッと貼れる Omarchy 用のクリップボード履歴パネル。画像内の文字検索、ピン留め、まとめて貼り付けに対応。">
+<meta name="description" content="コピーした文章や画像を探して、ペタッと貼れる Omarchy 用のクリップボード履歴パネル。画像内の文字検索、定型文、貼る前の編集、まとめて貼り付けに対応。">
 <link rel="canonical" href="https://koeda-ta.github.io/omapeta/">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Omapeta">
@@ -135,6 +135,16 @@ footer { margin-top: 5rem; padding-block: 1.75rem 2.5rem; border-top: 1px solid 
       <div><h3>よく使うものをピン留め</h3><p>先頭に固定します。元の履歴が消えても残ります。</p></div>
       <div><h3>まとめて貼る</h3><p>選んだ順に貼ります。文章は改行でつなぎ、画像は 1 枚ずつ貼ります。</p></div>
       <div><h3>片手で選んで貼る</h3><p><kbd>Super + Shift</kbd> を押したまま <kbd>V</kbd> で選び、指を離すと貼り付きます。</p></div>
+      <div><h3>定型文を貼る</h3><p>文章や画像を登録できます。<code>{{宛名}}</code> と書いた所は、貼る前に入力します。日付と時刻は自動で入ります。</p></div>
+      <div><h3>文章を直して貼る</h3><p>貼る前に書き換えられます。元の履歴は変わりません。</p></div>
+      <div><h3>画像を変えて貼る</h3><p>大きさと形式（PNG・JPEG・WebP・AVIF）を変えられます。矢印や文字の描き込みは omasnap で行います。</p></div>
+      <div><h3>色を直して貼る</h3><p>色味を変え、HEX・RGB・HSL・OKLCH で貼れます。画面の色も拾えます。</p></div>
+      <div><h3>種類と長さで絞り込む</h3><p>文章・URL・色・画像・ファイルに分け、文字数でも絞れます。</p></div>
+      <div><h3>最近のファイルを貼る</h3><p>登録したフォルダの新しいファイルが並びます。</p></div>
+      <div><h3>ドラッグで渡す</h3><p>項目をつかんで、ほかのアプリへ落とせます。</p></div>
+      <div><h3>画面の文字を読み取る</h3><p>選んだ範囲の文字をコピーします。</p></div>
+      <div><h3>URL の中身を確かめる</h3><p>ページのタイトルと説明を表示し、ブラウザでも開けます。表示は設定でオンにしたときだけです。</p></div>
+      <div><h3>2 回コピーで編集</h3><p>同じ内容を続けて 2 回コピーすると、編集画面が開きます。設定でオンにして使います。</p></div>
     </div>
   </section>
 
@@ -147,7 +157,13 @@ footer { margin-top: 5rem; padding-block: 1.75rem 2.5rem; border-top: 1px solid 
       <tr><th scope="row"><kbd>Shift + Enter</kbd></th><td>コピーだけする</td></tr>
       <tr><th scope="row"><kbd>Shift + ↑ ↓</kbd></th><td>複数選択</td></tr>
       <tr><th scope="row"><kbd>Super + P</kbd></th><td>ピン留め・解除</td></tr>
-      <tr><th scope="row"><kbd>Esc</kbd></th><td>閉じる</td></tr>
+      <tr><th scope="row"><kbd>Super + E</kbd></th><td>編集</td></tr>
+      <tr><th scope="row"><kbd>Super + R</kbd></th><td>URL をブラウザで開く</td></tr>
+      <tr><th scope="row"><kbd>Ctrl + S</kbd></th><td>定型文に登録</td></tr>
+      <tr><th scope="row"><kbd>Ctrl + T</kbd></th><td>絞り込み</td></tr>
+      <tr><th scope="row"><kbd>Ctrl + 1</kbd> <kbd>2</kbd> <kbd>3</kbd></th><td>履歴・定型文・ファイルの切り替え</td></tr>
+      <tr><th scope="row"><kbd>Space</kbd></th><td>拡大表示（検索欄が空のとき）</td></tr>
+      <tr><th scope="row"><kbd>Esc</kbd></th><td>戻る・閉じる</td></tr>
     </table>
   </section>
 
@@ -167,8 +183,9 @@ footer { margin-top: 5rem; padding-block: 1.75rem 2.5rem; border-top: 1px solid 
     <h2>使う前に</h2>
     <ul class="know">
       <li>まだ初期の版です。日本語入力の変換、日本語の画像内検索、複数の画像を続けて貼る動作は、十分に試せていません。</li>
-      <li>ピン留めした内容と画像から読み取った文字は、自分だけが読める権限で保存します。暗号化はしていません。</li>
-      <li>外部への通信はしません。</li>
+      <li>ピン留め、定型文、画像から読み取った文字は、自分だけが読める権限で保存します。暗号化はしていません。</li>
+      <li>最初の設定では、外部への通信はしません。URL の情報表示をオンにすると、選んだ URL に接続します。</li>
+      <li>履歴の暗号化、記録しないアプリの指定、一時的な履歴は、まだありません。</li>
       <li>Omarchy のプラグインは制限なしで動きます。入れる前に<a href="https://github.com/koeda-ta/omapeta">コード</a>を確かめてください。</li>
       <li>Omarchy 4.6.1 で確認しています。標準のクリップボード履歴を読むため、Omarchy の更新で動かなくなる可能性があります。</li>
     </ul>
@@ -176,7 +193,7 @@ footer { margin-top: 5rem; padding-block: 1.75rem 2.5rem; border-top: 1px solid 
 
   <section lang="en">
     <h2>In English</h2>
-    <p>Omapeta is a clipboard history panel for Omarchy, with search inside images, pins, and multi-paste. It runs in English and Japanese. Hold <kbd>Super + Shift</kbd>, tap <kbd>V</kbd> to choose, and release to paste. See the <a href="https://github.com/koeda-ta/omapeta#english">README</a> for details.</p>
+    <p>Omapeta is a clipboard history panel for Omarchy, with search inside images, snippets, editing before pasting, pins, and multi-paste. It runs in English and Japanese. Hold <kbd>Super + Shift</kbd>, tap <kbd>V</kbd> to choose, and release to paste. See the <a href="https://github.com/koeda-ta/omapeta#english">README</a> for details.</p>
   </section>
 </main>
 
