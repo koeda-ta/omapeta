@@ -77,8 +77,21 @@ h1 { font-size: clamp(2.2rem, 8vw, 5.25rem); font-weight: 900; line-height: 1.15
 .demo-note { margin-top: .9rem; color: var(--soft); font-size: .9rem; }
 
 section { padding-block: 4.5rem 0; }
-.feats { margin-top: 1.75rem; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2rem 3rem; }
-.feats h3 { font-size: 1.15rem; margin-bottom: .35rem; }
+figure { margin: 0; }
+figcaption { margin-top: .75rem; color: var(--soft); font-size: .95rem; line-height: 1.7; }
+figcaption b { color: var(--ink); }
+.intro { margin-top: .9rem; max-width: 42rem; }
+.shot { background: #0f1416; border: 2px solid #cfd6d3; }
+.shot img { display: block; width: 100%; height: auto; }
+.lead { position: relative; }
+.lead::before { content: ""; position: absolute; z-index: 1; top: -1rem; left: 50%; width: 9rem; height: 2.1rem; margin-left: -4.5rem; background: var(--tape); opacity: .92; transform: rotate(-2.5deg); }
+.demo, .feature > .shot, .edits, .pair { margin-top: 1.75rem; }
+.side { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 2.5rem; align-items: center; }
+.edits, .pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2rem 1.75rem; align-items: start; }
+.edits > div { display: grid; gap: 1.75rem; }
+.more { margin: 1.75rem 0 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.75rem 2.5rem; }
+.more dt { font-weight: 700; }
+.more dd { margin: .25rem 0 0; }
 .keytable { margin-top: 1.5rem; width: 100%; border-collapse: collapse; }
 .keytable th, .keytable td { text-align: left; font-weight: 400; padding: .7rem 1rem .7rem 0; border-bottom: 1px solid var(--line); vertical-align: top; }
 .keytable th { width: 45%; }
@@ -92,7 +105,8 @@ section { padding-block: 4.5rem 0; }
 [lang="en"] p { max-width: 46rem; margin-top: 1rem; line-height: 1.65; }
 footer { margin-top: 5rem; padding-block: 1.75rem 2.5rem; border-top: 1px solid var(--line); font-size: .9rem; display: flex; flex-wrap: wrap; gap: .5rem 1.5rem; }
 @media (max-width: 46rem) {
-  .demo, .feats { grid-template-columns: minmax(0, 1fr); }
+  .demo, .side, .edits, .pair, .more { grid-template-columns: minmax(0, 1fr); }
+  .side { gap: 1.5rem; }
   .panel { min-height: 0; }
   section { padding-top: 3.5rem; }
   .cmd button { min-width: 5rem; }
@@ -111,11 +125,19 @@ footer { margin-top: 5rem; padding-block: 1.75rem 2.5rem; border-top: 1px solid 
     <p>Omapeta は、Omarchy 用のクリップボード履歴パネルです。前にコピーした文章や画像を探して、作業中のアプリに貼れます。</p>
     <div class="actions">
       <a class="button" href="#install">入れかたを見る</a>
-      <a href="#demo">下のパネルで試す</a>
+      <a href="#demo">さわってみる</a>
     </div>
   </div>
 
-  <div class="demo" id="demo">
+  <figure class="lead">
+    <div class="shot"><picture><source media="(max-width: 46rem)" srcset="img/history-s.webp" width="960" height="1080"><img src="img/history.webp" width="1920" height="1280" alt="Omapeta の画面。左に文章・画像・URL・色の履歴が並び、右に選んだ請求書の画像が大きく表示されている"></picture></div>
+    <figcaption>選んだものの中身を、貼る前に大きく確かめられます。画面の内容はすべて見本です。</figcaption>
+  </figure>
+
+  <section id="demo">
+  <h2>さわってみる</h2>
+  <p class="intro">履歴を選ぶと、「貼り付け先」に貼れます。「48213」と打つと、画像に写った番号で見つかります。</p>
+  <div class="demo">
     <div class="panel">
       <input class="search" id="q" type="text" autocomplete="off" spellcheck="false" placeholder="履歴を検索（画像内の文字も）…" aria-label="サンプルの履歴を検索" aria-describedby="demo-note">
       <ul class="rows" id="rows"></ul>
@@ -126,29 +148,69 @@ footer { margin-top: 5rem; padding-block: 1.75rem 2.5rem; border-top: 1px solid 
       <div class="bits" id="bits" aria-live="polite"></div>
     </div>
   </div>
-  <p class="demo-note" id="demo-note">サンプルの履歴です。「48213」と打つと、画像に写った番号で見つかります。あなたのクリップボードは読みません。</p>
+  <p class="demo-note" id="demo-note">見本の履歴です。あなたのクリップボードは読みません。</p>
+  </section>
+
+  <section class="feature">
+    <h2>画像の中の文字で探す</h2>
+    <p class="intro">スクリーンショットに写った番号や言葉でも見つかります。文字の読み取りは PC の中だけで行います。</p>
+    <div class="shot"><picture><source media="(max-width: 46rem)" srcset="img/search-s.webp" width="960" height="330"><img src="img/search.webp" width="1920" height="810" alt="検索欄に 48213 と入力し、その番号が写った請求書の画像が見つかった画面" loading="lazy"></picture></div>
+  </section>
+
+  <section class="feature side">
+    <div>
+      <h2>まとめて貼る</h2>
+      <p class="intro"><kbd>Shift + ↑ ↓</kbd> で選んだものを、選んだ順に貼ります。文章は改行でつなぎ、画像は 1 枚ずつ貼ります。</p>
+      <p class="intro"><kbd>Super + Shift</kbd> を押したまま <kbd>V</kbd> で選び、指を離して貼ることもできます。</p>
+    </div>
+    <div class="shot"><img src="img/multi.webp" width="960" height="700" alt="履歴の 3 件に 1、2、3 と選んだ順の番号が付いた画面" loading="lazy"></div>
+  </section>
+
+  <section class="feature">
+    <h2>直してから貼る</h2>
+    <p class="intro"><kbd>Super + E</kbd> で編集します。元の履歴は変わりません。</p>
+    <div class="edits">
+      <figure><div class="shot"><img src="img/image.webp" width="958" height="1080" alt="山の画像の大きさと、PNG・JPEG・WebP・AVIF の形式を選ぶ画面" loading="lazy"></div><figcaption><b>画像</b>　大きさと形式を変えます。矢印や文字の描き込みは omasnap で行います。</figcaption></figure>
+      <div>
+        <figure><div class="shot"><img src="img/color.webp" width="958" height="720" alt="オレンジ色の色相・彩度・明るさを調整し、HEX・RGB・HSL・OKLCH から選ぶ画面" loading="lazy"></div><figcaption><b>色</b>　色味を変え、4 つの形式から選んで貼ります。画面の色も拾えます。</figcaption></figure>
+        <figure><div class="shot"><img src="img/edit.webp" width="958" height="400" alt="文章の最後に「よろしくお願いします。」を書き足している画面" loading="lazy"></div><figcaption><b>文章</b>　その場で書き換えます。</figcaption></figure>
+      </div>
+    </div>
+  </section>
+
+  <section class="feature">
+    <h2>定型文の穴を埋めて貼る</h2>
+    <p class="intro">よく使う文章や画像を登録できます。<code>{{宛名}}</code> と書いた所は、貼る前に入力します。日付と時刻は自動で入ります。</p>
+    <div class="shot"><picture><source media="(max-width: 46rem)" srcset="img/fill-s.webp" width="958" height="560"><img src="img/fill.webp" width="1920" height="720" alt="定型文の宛名に「山田」と入力し、日付入りの文面ができあがった画面" loading="lazy"></picture></div>
+  </section>
+
+  <section class="feature">
+    <h2>すばやく見つける</h2>
+    <div class="pair">
+      <figure><div class="shot"><img src="img/filter.webp" width="1110" height="694" alt="画像だけに絞り込んだ履歴の画面" loading="lazy"></div><figcaption><b>絞り込み</b>　文章・URL・色・画像・ファイルに分け、文字数でも絞れます。</figcaption></figure>
+      <figure><div class="shot"><img src="img/files.webp" width="940" height="588" alt="ダウンロードフォルダの新しいファイルが並んだ画面" loading="lazy"></div><figcaption><b>最近のファイル</b>　登録したフォルダの新しいファイルを、そのまま貼れます。</figcaption></figure>
+    </div>
+  </section>
+
+  <section class="feature">
+    <h2>見せたくないものを守る</h2>
+    <p class="intro">設定で「Omapeta で記録する」をオンにすると、標準のクリップボードに代わって記録し、履歴を暗号化します。次の 2 つも使えます。</p>
+    <div class="pair">
+      <figure><div class="shot"><img src="img/record.webp" width="958" height="700" alt="暗号化をオンにし、記録しないアプリを選ぶ設定画面" loading="lazy"></div><figcaption><b>残さないアプリ</b>　選んだアプリでのコピーは記録しません。主なパスワード管理アプリは最初から入っています。</figcaption></figure>
+      <figure><div class="shot"><img src="img/temporary.webp" width="940" height="687" alt="普段の履歴を隠し、一時的にコピーした 2 件だけが並んだ画面" loading="lazy"></div><figcaption><b>一時的な履歴</b>　画面を見せるときなどに、普段の履歴を隠して使えます。やめると消えます。</figcaption></figure>
+    </div>
+  </section>
 
   <section>
-    <h2>できること</h2>
-    <div class="feats">
-      <div><h3>画像の中の文字で探す</h3><p>スクリーンショットに写った文字も検索できます。読み取りは PC の中だけで行います。</p></div>
-      <div><h3>よく使うものをピン留め</h3><p>先頭に固定します。元の履歴が消えても残ります。</p></div>
-      <div><h3>まとめて貼る</h3><p>選んだ順に貼ります。文章は改行でつなぎ、画像は 1 枚ずつ貼ります。</p></div>
-      <div><h3>片手で選んで貼る</h3><p><kbd>Super + Shift</kbd> を押したまま <kbd>V</kbd> で選び、指を離すと貼り付きます。</p></div>
-      <div><h3>定型文を貼る</h3><p>文章や画像を登録できます。<code>{{宛名}}</code> と書いた所は、貼る前に入力します。日付と時刻は自動で入ります。</p></div>
-      <div><h3>文章を直して貼る</h3><p>貼る前に書き換えられます。元の履歴は変わりません。</p></div>
-      <div><h3>画像を変えて貼る</h3><p>大きさと形式（PNG・JPEG・WebP・AVIF）を変えられます。矢印や文字の描き込みは omasnap で行います。</p></div>
-      <div><h3>色を直して貼る</h3><p>色味を変え、HEX・RGB・HSL・OKLCH で貼れます。画面の色も拾えます。</p></div>
-      <div><h3>種類と長さで絞り込む</h3><p>文章・URL・色・画像・ファイルに分け、文字数でも絞れます。</p></div>
-      <div><h3>最近のファイルを貼る</h3><p>登録したフォルダの新しいファイルが並びます。</p></div>
-      <div><h3>ドラッグで渡す</h3><p>項目をつかんで、ほかのアプリへ落とせます。</p></div>
-      <div><h3>画面の文字を読み取る</h3><p>選んだ範囲の文字をコピーします。</p></div>
-      <div><h3>URL の中身を確かめる</h3><p>ページのタイトルと説明を表示し、ブラウザでも開けます。表示は設定でオンにしたときだけです。</p></div>
-      <div><h3>2 回コピーで編集</h3><p>同じ内容を続けて 2 回コピーすると、編集画面が開きます。設定でオンにして使います。</p></div>
-      <div><h3>履歴を暗号化する</h3><p>設定でオンにすると、標準のクリップボードに代わって記録し、履歴を暗号化します。</p></div>
-      <div><h3>残さないアプリを選ぶ</h3><p>選んだアプリでのコピーは記録しません。主なパスワード管理アプリは最初から入っています。暗号化をオンにして使います。</p></div>
-      <div><h3>一時的な履歴</h3><p>画面を見せるときなどに、普段の履歴を隠して使えます。やめると消えます。暗号化をオンにして使います。</p></div>
-    </div>
+    <h2>ほかにもできること</h2>
+    <dl class="more">
+      <div><dt>ピン留め</dt><dd>よく使うものを先頭に固定します。元の履歴が消えても残ります。</dd></div>
+      <div><dt>ドラッグで渡す</dt><dd>項目をつかんで、ほかのアプリへ落とせます。</dd></div>
+      <div><dt>画面の文字を読み取る</dt><dd>選んだ範囲の文字をコピーします。</dd></div>
+      <div><dt>URL の中身を確かめる</dt><dd>ページのタイトルと説明を表示します。設定でオンにしたときだけ接続します。</dd></div>
+      <div><dt>2 回コピーで編集</dt><dd>同じ内容を続けて 2 回コピーすると、編集画面が開きます。設定でオンにして使います。</dd></div>
+      <div><dt>拡大表示</dt><dd>検索欄が空のとき <kbd>Space</kbd> で、大きく表示します。</dd></div>
+    </dl>
   </section>
 
   <section>
