@@ -145,6 +145,9 @@ footer { margin-top: 5rem; padding-block: 1.75rem 2.5rem; border-top: 1px solid 
       <div><h3>画面の文字を読み取る</h3><p>選んだ範囲の文字をコピーします。</p></div>
       <div><h3>URL の中身を確かめる</h3><p>ページのタイトルと説明を表示し、ブラウザでも開けます。表示は設定でオンにしたときだけです。</p></div>
       <div><h3>2 回コピーで編集</h3><p>同じ内容を続けて 2 回コピーすると、編集画面が開きます。設定でオンにして使います。</p></div>
+      <div><h3>履歴を暗号化する</h3><p>設定でオンにすると、標準のクリップボードに代わって記録し、履歴を暗号化します。</p></div>
+      <div><h3>残さないアプリを選ぶ</h3><p>選んだアプリでのコピーは記録しません。主なパスワード管理アプリは最初から入っています。暗号化をオンにして使います。</p></div>
+      <div><h3>一時的な履歴</h3><p>画面を見せるときなどに、普段の履歴を隠して使えます。やめると消えます。暗号化をオンにして使います。</p></div>
     </div>
   </section>
 
@@ -162,6 +165,7 @@ footer { margin-top: 5rem; padding-block: 1.75rem 2.5rem; border-top: 1px solid 
       <tr><th scope="row"><kbd>Ctrl + S</kbd></th><td>定型文に登録</td></tr>
       <tr><th scope="row"><kbd>Ctrl + T</kbd></th><td>絞り込み</td></tr>
       <tr><th scope="row"><kbd>Ctrl + 1</kbd> <kbd>2</kbd> <kbd>3</kbd></th><td>履歴・定型文・ファイルの切り替え</td></tr>
+      <tr><th scope="row"><kbd>Ctrl + L</kbd></th><td>一時的な履歴（暗号化がオンのとき）</td></tr>
       <tr><th scope="row"><kbd>Space</kbd></th><td>拡大表示（検索欄が空のとき）</td></tr>
       <tr><th scope="row"><kbd>Esc</kbd></th><td>戻る・閉じる</td></tr>
     </table>
@@ -183,9 +187,10 @@ footer { margin-top: 5rem; padding-block: 1.75rem 2.5rem; border-top: 1px solid 
     <h2>使う前に</h2>
     <ul class="know">
       <li>まだ初期の版です。日本語入力の変換、日本語の画像内検索、複数の画像を続けて貼る動作は、十分に試せていません。</li>
-      <li>ピン留め、定型文、画像から読み取った文字は、自分だけが読める権限で保存します。暗号化はしていません。</li>
+      <li>ピン留め、定型文、画像から読み取った文字は、自分だけが読める権限で保存します。最初の設定では暗号化しません。</li>
       <li>最初の設定では、外部への通信はしません。URL の情報表示をオンにすると、選んだ URL に接続します。</li>
-      <li>履歴の暗号化、記録しないアプリの指定、一時的な履歴は、まだありません。</li>
+      <li>暗号化の鍵はデスクトップの鍵束に置きます。あなたの権限で動くほかのプログラムからは守れません。詳しくは<a href="https://github.com/koeda-ta/omapeta#omapeta-で記録する">README</a> を見てください。</li>
+      <li>暗号化をオンにしたまま削除すると、履歴が読めなくなります。先にオフにしてください。</li>
       <li>Omarchy のプラグインは制限なしで動きます。入れる前に<a href="https://github.com/koeda-ta/omapeta">コード</a>を確かめてください。</li>
       <li>Omarchy 4.6.1 で確認しています。標準のクリップボード履歴を読むため、Omarchy の更新で動かなくなる可能性があります。</li>
     </ul>
