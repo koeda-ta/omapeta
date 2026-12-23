@@ -23,7 +23,12 @@ code, kbd { font-family: var(--mono); font-size: .9em; }
 kbd { display: inline-block; padding: 0 .45em; border: 1px solid var(--line); border-bottom-width: 3px; border-radius: 5px; background: var(--sheet); line-height: 1.6; white-space: nowrap; }
 
 header { padding-block: 1.25rem; display: flex; justify-content: space-between; align-items: center; }
-.name { font-weight: 800; font-size: 1.15rem; }
+.name { display: block; flex: none; }
+.name .tape { stroke: var(--tape); transform-box: fill-box; transform-origin: center; }
+@media (prefers-reduced-motion: no-preference) {
+  .name .tape { animation: stick .22s .35s cubic-bezier(.2, .8, .3, 1) backwards; }
+}
+@keyframes stick { from { transform: translateY(-9px) rotate(-14deg) scale(1.2); } }
 .hero { padding-block: 2.5rem 2.75rem; }
 h1 { font-size: clamp(2.2rem, 8vw, 5.25rem); font-weight: 900; line-height: 1.15; }
 .stuck { display: inline-block; background: var(--tape); color: #14302d; padding: 0 .22em; transform: rotate(-2.5deg); margin-top: .1em; }
