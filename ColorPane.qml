@@ -19,6 +19,8 @@ Item {
   // 動かすまでは元の値を使い、変換の丸めで色を変えない。
   property var exact: null
   readonly property var value: exact || Colors.fromHsl(hue, saturation, lightness, alpha)
+  // 言語で長さが変わるので、いちばん長い名前に幅をそろえる。
+  readonly property real labelWidth: Math.max(Style.space(70), hueRow.labelWidth, saturationRow.labelWidth, lightnessRow.labelWidth)
   signal send(string action, var entry)
 
   function begin() {
@@ -46,14 +48,15 @@ Item {
   component Channel: Row {
     id: channel
     property string label
+    readonly property real labelWidth: Math.ceil(name.implicitWidth)
     property real value
     property real maximum: 1
     signal moved(real value)
     width: parent.width
     spacing: Style.spacing.md
-    PlainText { width: Style.space(70); text: channel.label; anchors.verticalCenter: parent.verticalCenter }
+    PlainText { id: name; width: root.labelWidth; text: channel.label; anchors.verticalCenter: parent.verticalCenter }
     PanelSlider {
-      width: channel.width - Style.space(70) - channel.spacing
+      width: channel.width - root.labelWidth - channel.spacing
       maximum: channel.maximum
       step: channel.maximum / 100
       value: channel.value
@@ -77,9 +80,9 @@ Item {
       border.color: Util.alpha(Commons.Color.menu.text, 0.3)
     }
 
-    Channel { label: root.strings.t("hue"); maximum: 360; value: root.hue; onMoved: function(next) { root.exact = null; root.hue = next } }
-    Channel { label: root.strings.t("saturation"); value: root.saturation; onMoved: function(next) { root.exact = null; root.saturation = next } }
-    Channel { label: root.strings.t("lightness"); value: root.lightness; onMoved: function(next) { root.exact = null; root.lightness = next } }
+    Channel { id: hueRow; label: root.strings.t("hue"); maximum: 360; value: root.hue; onMoved: function(next) { root.exact = null; root.hue = next } }
+    Channel { id: saturationRow; label: root.strings.t("saturation"); value: root.saturation; onMoved: function(next) { root.exact = null; root.saturation = next } }
+    Channel { id: lightnessRow; label: root.strings.t("lightness"); value: root.lightness; onMoved: function(next) { root.exact = null; root.lightness = next } }
 
     Column {
       width: parent.width
