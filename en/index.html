@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Omapeta: clipboard history for Omarchy</title>
+<meta name="description" content="A clipboard history panel for Omarchy. Find text and images you copied, even by the words inside a screenshot, edit them, and paste.">
+<link rel="canonical" href="https://koeda-ta.github.io/omapeta/en/">
+<link rel="alternate" hreflang="ja" href="https://koeda-ta.github.io/omapeta/">
+<link rel="alternate" hreflang="en" href="https://koeda-ta.github.io/omapeta/en/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Omapeta">
+<meta property="og:description" content="Copy it once. Stick it anywhere. A clipboard history panel for Omarchy.">
+<meta property="og:url" content="https://koeda-ta.github.io/omapeta/en/">
+<meta property="og:image" content="https://koeda-ta.github.io/omapeta/en/preview.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='5' y='8' width='22' height='21' rx='2' fill='%23183a37'/%3E%3Crect x='9' y='3' width='14' height='9' fill='%23ffcf33' transform='rotate(-6 16 7)'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<header class="wrap">
+  <span class="name">Omapeta</span>
+  <nav><a href="../" lang="ja" hreflang="ja">日本語</a><a href="https://github.com/koeda-ta/omapeta">GitHub</a></nav>
+</header>
+
+<main class="wrap">
+  <div class="hero">
+    <h1>Copy it once.<br><span class="stuck">Stick</span> it anywhere.</h1>
+    <p>Omapeta is a clipboard history panel for Omarchy. Find the text and images you copied earlier, and paste them into the app you’re working in.</p>
+    <div class="actions">
+      <a class="button" href="#install">How to install</a>
+      <a href="#demo">Try it here</a>
+    </div>
+  </div>
+
+  <figure class="lead">
+    <div class="shot"><picture><source media="(max-width: 46rem)" srcset="img/history-s.webp" width="960" height="1080"><img src="img/history.webp" width="1920" height="1280" alt="The Omapeta panel. Copied text, images, a URL and a color are listed on the left, and the selected invoice image is shown large on the right"></picture></div>
+    <figcaption>See what you’re about to paste before you paste it. Everything in these screenshots is sample data.</figcaption>
+  </figure>
+
+  <section id="demo">
+  <h2>Try it here</h2>
+  <p class="intro">Choose an item to stick it on the page. Type “48213” to find an image by the number inside it.</p>
+  <div class="demo">
+    <div class="panel">
+      <input class="search" id="q" type="text" autocomplete="off" spellcheck="false" placeholder="Search clipboard, including text in images…" aria-label="Search the sample history" aria-describedby="demo-note">
+      <ul class="rows" id="rows"></ul>
+      <p class="keys">↑↓ Move　Shift+↑↓ Select more　Enter Paste</p>
+    </div>
+    <div class="desk">
+      <div class="desk-head"><span>Your page</span><button type="button" id="clear" hidden>Peel off all</button></div>
+      <div class="bits" id="bits" aria-live="polite"></div>
+    </div>
+  </div>
+  <p class="demo-note" id="demo-note">This is a sample history. It never reads your clipboard.</p>
+  </section>
+
+  <section class="feature">
+    <h2>Search the words inside images</h2>
+    <p class="intro">Find a screenshot by a number or word that appears in it. The text is recognized on your own computer.</p>
+    <div class="shot"><picture><source media="(max-width: 46rem)" srcset="img/search-s.webp" width="960" height="330"><img src="img/search.webp" width="1920" height="810" alt="Searching for 48213 finds the invoice image that contains that number" loading="lazy"></picture></div>
+  </section>
+
+  <section class="feature side">
+    <div>
+      <h2>Paste several at once</h2>
+      <p class="intro">Select with <kbd>Shift + ↑ ↓</kbd> and paste in the order you chose. Text is joined with line breaks, and images are pasted one by one.</p>
+      <p class="intro">You can also hold <kbd>Super + Shift</kbd>, tap <kbd>V</kbd> to choose, and let go to paste.</p>
+    </div>
+    <div class="shot"><img src="img/multi.webp" width="960" height="700" alt="Three items in the history, numbered 1, 2 and 3 in the order they were selected" loading="lazy"></div>
+  </section>
+
+  <section class="feature">
+    <h2>Edit before you paste</h2>
+    <p class="intro">Press <kbd>Super + E</kbd>. The original stays in your history unchanged.</p>
+    <div class="edits">
+      <figure><div class="shot"><img src="img/image.webp" width="958" height="1080" alt="Choosing the size of a mountain image and its format: PNG, JPEG, WebP or AVIF" loading="lazy"></div><figcaption><b>Images.</b> Change the size and format. Arrows and labels are drawn in omasnap.</figcaption></figure>
+      <div>
+        <figure><div class="shot"><img src="img/color.webp" width="958" height="720" alt="Adjusting the hue, saturation and lightness of an orange, with HEX, RGB, HSL and OKLCH values to choose from" loading="lazy"></div><figcaption><b>Colors.</b> Adjust the color and paste it in any of four formats. You can also pick one from the screen.</figcaption></figure>
+        <figure><div class="shot"><img src="img/edit.webp" width="958" height="400" alt="Adding “See you there!” to the end of a copied message" loading="lazy"></div><figcaption><b>Text.</b> Rewrite it on the spot.</figcaption></figure>
+      </div>
+    </div>
+  </section>
+
+  <section class="feature">
+    <h2>Fill in the blanks in a snippet</h2>
+    <p class="intro">Save the text and images you use often. Write <code>{{name}}</code> where something changes, and you’ll be asked for it before pasting. The date and time are filled in for you.</p>
+    <div class="shot"><picture><source media="(max-width: 46rem)" srcset="img/fill-s.webp" width="958" height="560"><img src="img/fill.webp" width="1920" height="720" alt="The name Sarah typed into a snippet, with the finished message and date shown below" loading="lazy"></picture></div>
+  </section>
+
+  <section class="feature">
+    <h2>Get to it faster</h2>
+    <div class="pair">
+      <figure><div class="shot"><img src="img/filter.webp" width="1110" height="694" alt="The history filtered to show images only" loading="lazy"></div><figcaption><b>Filters.</b> Show only text, URLs, colors, images or files, or narrow it down by length.</figcaption></figure>
+      <figure><div class="shot"><img src="img/files.webp" width="940" height="588" alt="The newest files from a folder, with a preview of the selected image" loading="lazy"></div><figcaption><b>Recent files.</b> Paste the newest files from the folders you choose.</figcaption></figure>
+    </div>
+  </section>
+
+  <section class="feature">
+    <h2>Keep private things private</h2>
+    <p class="intro">Turn on “Record with Omapeta” in settings, and it takes over from Omarchy’s clipboard and encrypts your history. That also gives you these two.</p>
+    <div class="pair">
+      <figure><div class="shot"><img src="img/record.webp" width="958" height="653" alt="Settings with encryption turned on and a list of apps not to record" loading="lazy"></div><figcaption><b>Apps to skip.</b> Nothing you copy in these apps is recorded. Common password managers are on the list from the start.</figcaption></figure>
+      <figure><div class="shot"><img src="img/temporary.webp" width="940" height="641" alt="A temporary history showing only the two items copied since it began" loading="lazy"></div><figcaption><b>Temporary history.</b> Hide your usual history while you share your screen. What you copy meanwhile is erased when you end it.</figcaption></figure>
+    </div>
+  </section>
+
+  <section>
+    <h2>And a few more things</h2>
+    <dl class="more">
+      <div><dt>Pins</dt><dd>Keep what you use often at the top, even after it leaves the history.</dd></div>
+      <div><dt>Drag and drop</dt><dd>Grab an item and drop it into another app.</dd></div>
+      <div><dt>Copy text from the screen</dt><dd>Select an area and its text is copied.</dd></div>
+      <div><dt>See what a URL is</dt><dd>Shows the page’s title and description. It connects only if you turn this on in settings.</dd></div>
+      <div><dt>Copy twice to edit</dt><dd>Copy the same thing twice in a row to open the editor. Turn this on in settings.</dd></div>
+      <div><dt>Enlarge</dt><dd>Press <kbd>Space</kbd> while the search box is empty for a bigger view.</dd></div>
+    </dl>
+  </section>
+
+  <section>
+    <h2>Keys</h2>
+    <table class="keytable">
+      <tr><th scope="row"><kbd>Super + Shift + V</kbd></th><td>Open. Keep holding and tap <kbd>V</kbd> to move on</td></tr>
+      <tr><th scope="row"><kbd>↑</kbd> <kbd>↓</kbd></th><td>Move</td></tr>
+      <tr><th scope="row"><kbd>Enter</kbd></th><td>Paste</td></tr>
+      <tr><th scope="row"><kbd>Shift + Enter</kbd></th><td>Copy only</td></tr>
+      <tr><th scope="row"><kbd>Shift + ↑ ↓</kbd></th><td>Select several</td></tr>
+      <tr><th scope="row"><kbd>Super + P</kbd></th><td>Pin or unpin</td></tr>
+      <tr><th scope="row"><kbd>Super + E</kbd></th><td>Edit</td></tr>
+      <tr><th scope="row"><kbd>Super + R</kbd></th><td>Open a URL in the browser</td></tr>
+      <tr><th scope="row"><kbd>Ctrl + S</kbd></th><td>Save as a snippet</td></tr>
+      <tr><th scope="row"><kbd>Ctrl + T</kbd></th><td>Filter</td></tr>
+      <tr><th scope="row"><kbd>Ctrl + 1</kbd> <kbd>2</kbd> <kbd>3</kbd></th><td>Switch between history, snippets and files</td></tr>
+      <tr><th scope="row"><kbd>Ctrl + L</kbd></th><td>Temporary history (when encryption is on)</td></tr>
+      <tr><th scope="row"><kbd>Space</kbd></th><td>Enlarge (when the search box is empty)</td></tr>
+      <tr><th scope="row"><kbd>Esc</kbd></th><td>Go back or close</td></tr>
+    </table>
+  </section>
+
+  <section id="install">
+    <h2>How to install</h2>
+    <ol class="steps">
+      <li>Add the plugin.
+        <div class="cmd"><code>omarchy plugin add https://github.com/koeda-ta/omapeta.git --enable</code><button type="button">Copy</button></div></li>
+      <li>Add this line to <code>~/.config/hypr/bindings.lua</code>.
+        <div class="cmd"><code>o.bind("SUPER + SHIFT + V", "Omapeta", { ipc = "koeda.omapeta.hold" })</code><button type="button">Copy</button></div></li>
+      <li>To search Japanese text inside images as well, install its recognition data.
+        <div class="cmd"><code>sudo pacman -S tesseract-data-jpn</code><button type="button">Copy</button></div></li>
+    </ol>
+    <p class="intro">Omapeta follows your Omarchy language. It’s available in English and Japanese, and other languages see it in English.</p>
+  </section>
+
+  <section>
+    <h2>Before you use it</h2>
+    <ul class="know">
+      <li>This is an early version. Typing with an input method, searching Japanese text in images, and pasting several images in a row haven’t been tested enough yet.</li>
+      <li>Pins, snippets and text recognized in images are saved so that only your user account can read them. They aren’t encrypted by default.</li>
+      <li>By default, nothing is sent over the network. If you turn on page titles for URLs, it connects to the URL you select.</li>
+      <li>The encryption key is kept in your desktop keyring. It can’t protect your history from other programs running as you. The <a href="https://github.com/koeda-ta/omapeta#english">README</a> has the details.</li>
+      <li>Turn encryption off before you remove the plugin. Otherwise your history can no longer be read.</li>
+      <li>Omarchy plugins run without restrictions. Look through the <a href="https://github.com/koeda-ta/omapeta">code</a> before you install one.</li>
+      <li>Checked on Omarchy 4.6.1. Omapeta reads Omarchy’s own clipboard history, so an Omarchy update could stop it working.</li>
+    </ul>
+  </section>
+</main>
+
+<footer class="wrap">
+  <span>MIT License</span>
+  <a href="https://github.com/koeda-ta/omapeta">Source code</a>
+  <a href="https://github.com/koeda-ta/omapeta/issues">Report a problem</a>
+</footer>
+
+<script src="../demo.js"></script>
+</body>
+</html>
