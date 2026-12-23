@@ -38,6 +38,18 @@ figcaption b { color: var(--ink); }
 .intro { margin-top: .9rem; max-width: 42rem; }
 .shot { background: #0f1416; border: 2px solid #cfd6d3; }
 .shot img { display: block; width: 100%; height: auto; }
+.shot[data-clip] { position: relative; }
+.shot video { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; }
+.shot video.ready { opacity: 1; }
+.shot .press { position: absolute; z-index: 1; bottom: -.9rem; left: 50%; padding: .1rem .9rem; border: 0; border-radius: 0; background: var(--tape); color: #14302d; font-size: 1.05rem; font-weight: 700; transform: translateX(-50%) rotate(-2deg); opacity: 0; transition: opacity .12s ease-out; }
+.shot .press.on { opacity: 1; }
+.shot button { position: absolute; z-index: 1; right: 0; bottom: 0; min-width: 4.5rem; min-height: 2.75rem; padding: 0 .9rem; border: 0; background: rgb(15 20 22 / .85); color: #d3d9d7; font: inherit; font-size: .85rem; cursor: pointer; }
+@media (hover: hover) {
+  .shot button { opacity: 0; }
+  .shot:hover button, .shot button:focus-visible { opacity: 1; }
+}
+@media (hover: hover) and (prefers-reduced-motion: reduce) { .shot button { opacity: 1; } }
+.shot[data-clip] + figcaption { margin-top: 1.3rem; }
 .lead { position: relative; }
 .lead::before { content: ""; position: absolute; z-index: 1; top: -1rem; left: 50%; width: 9rem; height: 2.1rem; margin-left: -4.5rem; background: var(--tape); opacity: .92; transform: rotate(-2.5deg); }
 .feature > .shot, .edits, .pair { margin-top: 1.75rem; }
