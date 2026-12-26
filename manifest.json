@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "koeda.omapeta",
   "name": "Omapeta",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "author": "koeda",
   "license": "MIT",
   "description": "Clipboard history with snippets, editing, pins, multi-paste and search inside images",
