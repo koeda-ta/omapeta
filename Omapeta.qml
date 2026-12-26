@@ -40,6 +40,9 @@ Item {
   property int filterLength: 0
   property bool filterAtMost: false
   property bool dragging: false
+  // 持ち手で動かした、画面中央からのずれ。シェルを再起動するまで覚えておく。
+  property real moveX: 0
+  property real moveY: 0
   property bool settingsReady: false
   // 鍵が読めず、履歴を出せない。
   property bool locked: false
@@ -691,13 +694,49 @@ Item {
       opacity: root.dragging ? 0 : 1
       width: Math.min(Style.space(root.expanded ? 1400 : 960), panel.width - Style.gapsOut * 2)
       height: Math.min(Style.space(root.expanded ? 1000 : 640), panel.height - Style.gapsOut * 2)
+      // 大きさが変わっても、画面の外にはみ出さないようにする。
+      readonly property real rangeX: Math.max(0, (panel.width - width) / 2)
+      readonly property real rangeY: Math.max(0, (panel.height - height) / 2)
       anchors.centerIn: parent
+      anchors.horizontalCenterOffset: Math.round(Math.max(-rangeX, Math.min(rangeX, root.moveX)))
+      anchors.verticalCenterOffset: Math.round(Math.max(-rangeY, Math.min(rangeY, root.moveY)))
       radius: Style.cornerRadius
       color: Commons.Color.menu.background
       borderSpec: Border.surfaceSpec("menu", "border", Commons.Color.menu.border, Math.max(1, Style.space(2)))
       padding: root.margin
 
       MouseArea { anchors.fill: parent; onClicked: if (!root.pane) search.forceActiveFocus() }
+
+      // 上の余白を掴んで、ウィンドウを動かす。ダブルクリックで中央に戻す。
+      MouseArea {
+        id: handle
+        anchors { top: parent.top; left: parent.left; right: parent.right }
+        height: Math.max(Style.space(20), card.contentTopInset)
+        cursorShape: pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
+        property point origin
+        property point start
+        onPressed: function(mouse) {
+          origin = mapToItem(null, mouse.x, mouse.y)
+          // はみ出した分を覚えたままだと、戻すときに動き出さない。
+          start = Qt.point(card.anchors.horizontalCenterOffset, card.anchors.verticalCenterOffset)
+        }
+        onPositionChanged: function(mouse) {
+          var now = mapToItem(null, mouse.x, mouse.y)
+          root.moveX = start.x + now.x - origin.x
+          root.moveY = start.y + now.y - origin.y
+        }
+        onDoubleClicked: { root.moveX = 0; root.moveY = 0 }
+
+        Rectangle {
+          anchors.centerIn: parent
+          width: Style.space(56)
+          height: Style.space(5)
+          radius: height / 2
+          color: Commons.Color.menu.text
+          opacity: handle.pressed || handle.containsMouse ? 0.8 : 0.4
+        }
+        hoverEnabled: true
+      }
 
       Item {
         anchors.fill: parent
