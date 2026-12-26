@@ -39,6 +39,19 @@ class OmapetaTest(unittest.TestCase):
         self.assertEqual(self.app.PINS.stat().st_mode & 0o077, 0)
         self.assertEqual((self.app.OWN / "images" / "abc.png").stat().st_mode & 0o077, 0)
 
+    def test_localsend_splits_text_from_files(self):
+        link = {"type": "text", "text": self.source.as_uri() + "\r\n"}
+        entries = [{"type": "text", "text": "a"}, self.image, link, {"type": "text", "text": "b"}]
+        self.assertEqual(self.app.localsend.split(entries), ("a\nb", [str(self.source)] * 2))
+
+    def test_localsend_searches_only_private_neighbours(self):
+        address = lambda name, ip, prefix: {"ifname": name, "addr_info": [{"family": "inet", "local": ip, "prefixlen": prefix}]}
+        hosts = self.app.localsend.networks([
+            address("wlan0", "192.168.1.5", 16), address("docker0", "172.17.0.1", 16), address("eth0", "8.8.8.8", 24)])
+        self.assertEqual(len(hosts), 253)
+        self.assertTrue(all(host.startswith("192.168.1.") for host in hosts))
+        self.assertNotIn("192.168.1.5", hosts)
+
     def test_texts_join_and_images_stay_apart(self):
         text = lambda value: {"type": "text", "text": value}
         self.assertEqual(

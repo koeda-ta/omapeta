@@ -34,6 +34,7 @@
 | `Super + E`（`Ctrl + E` も可） | 編集（文章・色・画像・定型文） |
 | `Super + R`（`Ctrl + R` も可） | URL をブラウザで開く |
 | `Ctrl + S` | 定型文に登録 |
+| `Ctrl + Enter`（`Super + Enter` も可） | LocalSend で送る。`↑↓` で端末を選び `Enter`（クリックでも送れます） |
 | `Ctrl + N` | 定型文を新しく作る |
 | `Ctrl + T` | 絞り込み。続けて `T` 文章、`U` URL、`C` 色、`I` 画像、`F` ファイル、`A` すべて |
 | `Ctrl + 1` `2` `3` | 履歴・定型文・ファイルの切り替え |
@@ -114,7 +115,7 @@ sudo pacman -S tesseract-data-jpn
 
 - ピン留めした内容、定型文、設定、画像から読み取った文字、取得した URL の情報を `~/.local/state/omapeta/` に保存します。自分だけが読める権限です。「Omapeta で記録する」がオフのときは**暗号化しません**
 - 履歴から消えた画像の読み取り結果は、自動で消えます。ピン留めと定型文は、外すか消すまで残ります
-- 最初の設定では、外部への通信はしません。「URL のタイトルと説明を表示」をオンにしたときだけ、選んだ URL に接続します
+- 最初の設定では、外部への通信はしません。「URL のタイトルと説明を表示」をオンにしたときは、選んだ URL に接続します。「LocalSend で送る」を押すと、同じネットワークの端末を探し、選んだ端末へ送ります
 
 「Omapeta で記録する」がオフのとき、履歴の項目を消すには標準のパネル（`Super + Ctrl + V`）を使います。
 
@@ -144,6 +145,6 @@ Install it as shown in the [README](../README.md), then:
 - `Shift + ↑ ↓` or `Tab`: select several, `Enter`: paste, `Shift + Enter`: copy only
 - `Super + E`: edit, `Super + P`: pin, `Ctrl + S`: save as snippet, `Ctrl + T`: filter, `Esc`: back or close
 
-It reads the history kept by Omarchy's own clipboard. By default pins, snippets and recognized text are stored unencrypted, readable only by you, in `~/.local/state/omapeta/`. Nothing is sent over the network unless you turn on page titles for URLs in settings. 
+It reads the history kept by Omarchy's own clipboard. By default pins, snippets and recognized text are stored unencrypted, readable only by you, in `~/.local/state/omapeta/`. Nothing is sent over the network unless you turn on page titles for URLs in settings, or choose "Send with LocalSend" (shown when `localsend-cli` is installed), which looks for devices on your local network and sends to the one you pick. 
 
 Turn on "Record with Omapeta" in settings to replace Omarchy's clipboard recorder: history is stored encrypted, chosen apps are not recorded, and temporary history (`Ctrl + L`) leaves nothing behind. The key lives in your desktop keyring, so this does not protect against programs running as you. Turn it off before removing the plugin; that decrypts everything and hands the history back to Omarchy.

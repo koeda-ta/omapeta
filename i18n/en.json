@@ -84,5 +84,14 @@
   "emptyTemporary": "Temporary history. What you copy now is erased when you end it",
   "hintsTemporary": "Temporary history is on   Your usual history and pins are hidden   Ctrl+L End and erase",
   "clearConfirm": "Press Shift+Delete again to erase all history (pins stay)",
-  "locked": "The key could not be read, so history cannot be shown"
+  "locked": "The key could not be read, so history cannot be shown",
+  "localsendOutbox": "To send",
+  "localsendSearching": "Looking for devices…",
+  "emptyDevices": "No devices found. Open LocalSend on the other device, press Esc, then open this again",
+  "localsendSending": "Sending to %1. Waiting for them to accept",
+  "localsendSent": "Sent to %1",
+  "localsendFailed": "Could not send to %1",
+  "hintsLocalsend": "Enter Send   ↑↓ Device   Esc Back",
+  "localsendDevices": "Send to",
+  "localsendButton": "Send with LocalSend"
 }

@@ -21,7 +21,11 @@ Item {
   property var marks: []
   property var snippets: []
   property var files: []
-  property var settings: ({ folders: [], urlInfo: false, doubleCopy: false, record: false, excluded: [] })
+  property var settings: ({ folders: [], urlInfo: false, doubleCopy: false, record: false, excluded: [], localsend: false })
+  // LocalSend で送るもの、見つかった端末、Enter で送る端末。
+  property var outbox: []
+  property var devices: []
+  property int deviceIndex: 0
   property var urlInfos: ({})
 
   // "history" / "snippets" / "files"
@@ -91,6 +95,7 @@ Item {
     rows = []
     marks = []
     files = []
+    outbox = []
     pane = ""
     dragging = false
   }
@@ -165,6 +170,7 @@ Item {
     else if (pane === "fill") fillPane.submit("paste")
     else if (pane === "color") colorPane.submit("paste")
     else if (pane === "image") imagePane.perform("paste")
+    else if (pane === "localsend") sendToDevice(devices[deviceIndex])
   }
 
   function editRow(row) {
@@ -315,8 +321,40 @@ Item {
     if (row && tab === "history") storeHelper.submit("toggle-pin", row.entry)
   }
 
+  // 選んだ順の内容。選択がなければ、今の行。
+  function picked(row) {
+    return marks.length ? marks.map(function(mark) { return mark.entry }) : row ? [row.entry] : []
+  }
+
+  // 右側に送り先を出す。開くたびに端末を探し直す。
+  function openSend() {
+    if (!settings.localsend || !picked(activeRow).length) return
+    outbox = picked(activeRow)
+    pane = "localsend"
+    if (!devicesProc.running) devicesProc.running = true
+  }
+
+  function sendToDevice(device) {
+    if (!device || !outbox.length) return
+    var entries = outbox
+    close()
+    notify(tr.t("localsendSending").arg(device.alias))
+    localsendHelper.targets.push(device.alias)
+    localsendHelper.submit("localsend-send", { ip: device.ip, entries: entries })
+  }
+
+  // 送り先を出している間は、キーで端末を選ぶ。
+  function handleSendKey(event) {
+    var count = devices.length
+    if (event.key === Qt.Key_Escape) closePane()
+    else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) sendToDevice(devices[deviceIndex])
+    else if (count && event.key === Qt.Key_Up) deviceIndex = (deviceIndex + count - 1) % count
+    else if (count && event.key === Qt.Key_Down) deviceIndex = (deviceIndex + 1) % count
+    event.accepted = true
+  }
+
   function send(action, row) {
-    var entries = marks.length ? marks.map(function(mark) { return mark.entry }) : row ? [row.entry] : []
+    var entries = picked(row)
     if (entries.length === 0) return
     if (!marks.length && row.snippet && row.entry.type === "text" && Entries.placeholders(row.entry.text).length) {
       fillPane.template = row.entry.text
@@ -347,6 +385,7 @@ Item {
     if (event.key !== Qt.Key_Shift) clearing = false
     var command = event.modifiers & (Qt.MetaModifier | Qt.ControlModifier)
     var shift = event.modifiers & Qt.ShiftModifier
+    if (pane === "localsend") return handleSendKey(event)
     if (filterOpen && !search.text && !command && pickFilter(event)) {
       event.accepted = true
       return
@@ -361,6 +400,7 @@ Item {
       else close()
     } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
       if (holding) cycled = true
+      else if (command) openSend()
       else send(shift ? "copy" : "paste", activeRow)
     } else if (event.key === Qt.Key_Tab) {
       toggleMark(activeRow)
@@ -503,6 +543,17 @@ Item {
   }
 
   Process {
+    id: devicesProc
+    command: ["python3", "-B", root.script, "localsend-devices"]
+    stdout: StdioCollector {
+      onStreamFinished: {
+        try { root.devices = JSON.parse(text) } catch (e) { root.devices = [] }
+        root.deviceIndex = Math.max(0, Math.min(root.deviceIndex, root.devices.length - 1))
+      }
+    }
+  }
+
+  Process {
     id: pickProc
     // パネルが消えてから、画面を止めて色を選ぶ。
     command: ["sh", "-c", "sleep 0.25; exec hyprpicker --autocopy --lowercase-hex --no-fancy"]
@@ -580,6 +631,17 @@ Item {
     id: pasteHelper
     script: root.script
     onFinished: function(action, ok) { if (!ok) root.notify(tr.t("pasteFailed")) }
+  }
+
+  // 相手が受け取るまで終わらないので、貼り付けとは別に動かす。
+  Helper {
+    id: localsendHelper
+    property var targets: []
+    script: root.script
+    onFinished: function(action, ok) {
+      var alias = targets.shift()
+      root.notify(tr.t(ok ? "localsendSent" : "localsendFailed").arg(alias))
+    }
   }
 
   PointerMoveGate { id: pointerGate; referenceItem: card }
@@ -842,6 +904,58 @@ Item {
             Action { focusable: false; visible: !!root.activeRow && (root.activeRow.kind !== "file" || root.activeRow.imagePath !== ""); text: tr.t("edit"); onClicked: root.editRow(root.activeRow) }
             Action { focusable: false; visible: root.tab === "history" && !!root.activeRow && root.activeRow.kind !== "file"; text: tr.t("addSnippet"); onClicked: root.addSnippet(root.activeRow) }
             Action { focusable: false; visible: !!root.activeRow && root.activeRow.kind === "url"; text: tr.t("openUrl"); onClicked: root.openUrl(root.activeRow) }
+            Action { focusable: false; visible: !!root.settings.localsend; text: tr.t("localsendButton"); onClicked: root.openSend() }
+          }
+
+          Column {
+            visible: root.pane === "localsend"
+            width: parent.width
+            spacing: Style.spacing.sm
+
+            PlainText {
+              width: parent.width
+              opacity: 0.65
+              text: tr.t("localsendOutbox")
+              font.pixelSize: Style.font.caption
+            }
+            PlainText {
+              width: parent.width
+              bottomPadding: Style.spacing.md
+              wrapMode: Text.WrapAnywhere
+              maximumLineCount: 4
+              text: root.outbox.map(function(entry) {
+                // コピーしたファイルは、エンコードされた URL ではなく名前で出す。
+                var files = Entries.filePaths(entry)
+                return entry.type === "image" ? tr.t("image") : entry.type === "file" ? Entries.baseName(entry.path)
+                  : files.length ? files.map(Entries.baseName).join("\n") : entry.text.slice(0, 300).trim()
+              }).join("\n")
+            }
+            PlainText {
+              width: parent.width
+              text: tr.t("localsendDevices")
+              color: root.selectedText
+              font.pixelSize: Style.font.title
+              font.bold: true
+            }
+            PlainText {
+              width: parent.width
+              visible: root.devices.length === 0 || devicesProc.running
+              wrapMode: Text.Wrap
+              opacity: 0.7
+              text: tr.t(devicesProc.running ? "localsendSearching" : "emptyDevices")
+            }
+            Repeater {
+              model: root.devices
+              delegate: Action {
+                required property var modelData
+                required property int index
+                width: parent.width
+                focusable: false
+                selected: index === root.deviceIndex
+                text: modelData.alias + (modelData.model ? "（" + modelData.model + "）" : "")
+                onClicked: root.sendToDevice(modelData)
+              }
+            }
           }
 
           EditPane { id: editPane; anchors.fill: parent; visible: root.pane === "edit"; strings: tr; onSend: function(action, entry) { root.sendEntry(action, entry) } }
@@ -918,7 +1032,7 @@ Item {
           id: hints
           anchors.bottom: parent.bottom
           width: parent.width
-          text: tr.t(root.clearing ? "clearConfirm" : root.temporary && !root.pane && root.tab === "history" ? "hintsTemporary" : root.pane ? "hintsPane" : root.filterOpen && !search.text ? "filterKeys"
+          text: tr.t(root.clearing ? "clearConfirm" : root.temporary && !root.pane && root.tab === "history" ? "hintsTemporary" : root.pane === "localsend" ? "hintsLocalsend" : root.pane ? "hintsPane" : root.filterOpen && !search.text ? "filterKeys"
             : root.tab === "snippets" ? "hintsSnippets" : root.tab === "files" ? "hintsFiles" : root.needsJapanese && root.activeRow && root.activeRow.kind === "image" ? "hintsNoJapanese" : "hints")
           font.pixelSize: Style.font.caption
           opacity: 0.55

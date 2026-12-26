@@ -27,6 +27,7 @@ from pathlib import Path
 # プラグインのフォルダに書き込むと、shell が変更とみなして読み込み直す。
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import localsend
 import recorder
 import vault
 
@@ -267,6 +268,8 @@ def settings():
         "doubleCopy": saved.get("doubleCopy") is True,
         "record": saved.get("record") is True,
         "excluded": [str(name) for name in saved.get("excluded", EXCLUDED)],
+        # 送るためのコマンドがない環境では、タブを出さない。
+        "localsend": shutil.which("localsend-cli") is not None,
     }
 
 
@@ -799,6 +802,7 @@ COMMANDS = {
     "convert": convert,
     "save-image": save_image,
     "url-info": url_info,
+    "localsend-send": localsend.send,
     "paste": lambda entries: paste(entries, False),
     "copy": lambda entries: paste(entries, True),
 }
@@ -816,6 +820,8 @@ def main():
         print(json.dumps(load(), ensure_ascii=False))
     elif command == "record":
         record()
+    elif command == "localsend-devices":
+        print(json.dumps(localsend.devices()))
     elif command == "files":
         print(json.dumps(recent_files()))
     elif command == "settings":
@@ -825,7 +831,7 @@ def main():
         if result is not None:
             print(json.dumps(result))
     else:
-        sys.exit("usage: omapeta.py ocr|load|record|capture-text|files|settings|" + "|".join(COMMANDS))
+        sys.exit("usage: omapeta.py ocr|load|record|capture-text|files|settings|localsend-devices|" + "|".join(COMMANDS))
 
 
 if __name__ == "__main__":

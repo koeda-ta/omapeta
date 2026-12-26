@@ -82,5 +82,14 @@
   "emptyTemporary": "一時的な履歴です。ここでコピーした内容は、やめると消えます",
   "hintsTemporary": "一時的な履歴を使用中   普段の履歴とピン留めは隠しています   Ctrl+L やめて消す",
   "clearConfirm": "もう一度 Shift+Delete を押すと、履歴をすべて消します（ピン留めは残ります）",
-  "locked": "鍵を読めないため、履歴を表示できません"
+  "locked": "鍵を読めないため、履歴を表示できません",
+  "localsendOutbox": "送るもの",
+  "localsendSearching": "端末を探しています…",
+  "emptyDevices": "端末が見つかりません。相手の LocalSend を開いて、Esc で戻ってからもう一度開いてください",
+  "localsendSending": "%1 に送っています。相手の受け取りを待ちます",
+  "localsendSent": "%1 に送りました",
+  "localsendFailed": "%1 に送れませんでした",
+  "hintsLocalsend": "Enter 送る   ↑↓ 端末を選ぶ   Esc 戻る",
+  "localsendDevices": "送り先",
+  "localsendButton": "LocalSend で送る"
 }
