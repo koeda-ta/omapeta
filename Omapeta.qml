@@ -693,7 +693,7 @@ Item {
       id: card
       opacity: root.dragging ? 0 : 1
       width: Math.min(Style.space(root.expanded ? 1400 : 960), panel.width - Style.gapsOut * 2)
-      height: Math.min(Style.space(root.expanded ? 1000 : 640), panel.height - Style.gapsOut * 2)
+      height: Math.min(Style.space(root.expanded ? 1000 : 640) + titleBar.height, panel.height - Style.gapsOut * 2)
       // 大きさが変わっても、画面の外にはみ出さないようにする。
       readonly property real rangeX: Math.max(0, (panel.width - width) / 2)
       readonly property real rangeY: Math.max(0, (panel.height - height) / 2)
@@ -707,40 +707,59 @@ Item {
 
       MouseArea { anchors.fill: parent; onClicked: if (!root.pane) search.forceActiveFocus() }
 
-      // 上の余白を掴んで、ウィンドウを動かす。ダブルクリックで中央に戻す。
-      MouseArea {
-        id: handle
-        anchors { top: parent.top; left: parent.left; right: parent.right }
-        height: Math.max(Style.space(20), card.contentTopInset)
-        cursorShape: pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
-        property point origin
-        property point start
-        onPressed: function(mouse) {
-          origin = mapToItem(null, mouse.x, mouse.y)
-          // はみ出した分を覚えたままだと、戻すときに動き出さない。
-          start = Qt.point(card.anchors.horizontalCenterOffset, card.anchors.verticalCenterOffset)
+      // タイトルバー。掴んでウィンドウを動かす。ダブルクリックで中央に戻す。
+      Rectangle {
+        id: titleBar
+        readonly property int edge: Math.max(1, Style.space(2))
+        anchors { top: parent.top; left: parent.left; right: parent.right; margins: edge }
+        height: Style.space(36)
+        topLeftRadius: card.radius
+        topRightRadius: card.radius
+        color: Util.alpha(Commons.Color.menu.text, 0.1)
+
+        MouseArea {
+          anchors.fill: parent
+          cursorShape: pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
+          property point origin
+          property point start
+          onPressed: function(mouse) {
+            origin = mapToItem(null, mouse.x, mouse.y)
+            // はみ出した分を覚えたままだと、戻すときに動き出さない。
+            start = Qt.point(card.anchors.horizontalCenterOffset, card.anchors.verticalCenterOffset)
+          }
+          onPositionChanged: function(mouse) {
+            var now = mapToItem(null, mouse.x, mouse.y)
+            root.moveX = start.x + now.x - origin.x
+            root.moveY = start.y + now.y - origin.y
+          }
+          onDoubleClicked: { root.moveX = 0; root.moveY = 0 }
         }
-        onPositionChanged: function(mouse) {
-          var now = mapToItem(null, mouse.x, mouse.y)
-          root.moveX = start.x + now.x - origin.x
-          root.moveY = start.y + now.y - origin.y
+
+        PlainText {
+          anchors.centerIn: parent
+          text: "Omapeta"
+          font.bold: true
+          opacity: 0.8
         }
-        onDoubleClicked: { root.moveX = 0; root.moveY = 0 }
 
         Rectangle {
-          anchors.centerIn: parent
-          width: Style.space(56)
-          height: Style.space(5)
-          radius: height / 2
-          color: Commons.Color.menu.text
-          opacity: handle.pressed || handle.containsMouse ? 0.8 : 0.4
+          anchors { top: parent.top; bottom: parent.bottom; right: parent.right }
+          width: Style.space(46)
+          topRightRadius: card.radius
+          color: closeArea.containsMouse ? Commons.Color.urgent : "transparent"
+          PlainText {
+            anchors.centerIn: parent
+            text: "\u{F0156}"
+            font.pixelSize: Style.font.title
+            color: closeArea.containsMouse ? Commons.Color.menu.background : Commons.Color.menu.text
+          }
+          MouseArea { id: closeArea; anchors.fill: parent; hoverEnabled: true; onClicked: root.close() }
         }
-        hoverEnabled: true
       }
 
       Item {
         anchors.fill: parent
-        anchors.topMargin: card.contentTopInset
+        anchors.topMargin: card.contentTopInset + titleBar.height
         anchors.rightMargin: card.contentRightInset
         anchors.bottomMargin: card.contentBottomInset
         anchors.leftMargin: card.contentLeftInset
