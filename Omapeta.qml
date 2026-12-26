@@ -30,6 +30,8 @@ Item {
 
   // "history" / "snippets" / "files"
   property string tab: "history"
+  // バーから開いたとき。定型文を選んでも貼り付けず、編集する。
+  property bool managing: false
   // 右側に開いている画面。空なら内容の表示。
   property string pane: ""
   property bool expanded: false
@@ -75,6 +77,7 @@ Item {
     cycled = false
     pane = ""
     tab = "history"
+    managing = false
     dragging = false
     clearFilter()
     search.text = ""
@@ -85,6 +88,14 @@ Item {
     selectedIndex = Math.max(0, rows.findIndex(function(row) { return !row.pinned }))
     pointerGate.reset()
     Qt.callLater(function() { search.forceActiveFocus() })
+  }
+
+  function manageSnippets() {
+    // 編集中の内容を、もう一度開く操作で消してしまわない。
+    if (opened && pane) return
+    if (!opened) open("{}")
+    setTab("snippets")
+    managing = true
   }
 
   function close() {
@@ -354,6 +365,10 @@ Item {
   }
 
   function send(action, row) {
+    if (managing && tab === "snippets" && action === "paste") {
+      editRow(row || activeRow)
+      return
+    }
     var entries = picked(row)
     if (entries.length === 0) return
     if (!marks.length && row.snippet && row.entry.type === "text" && Entries.placeholders(row.entry.text).length) {
@@ -440,6 +455,7 @@ Item {
   IpcHandler {
     target: "koeda.omapeta"
     function hold(): void { root.hold() }
+    function snippets(): void { root.manageSnippets() }
     function captureText(): void { root.captureText() }
     function pickColor(): void { root.pickColor() }
   }
@@ -752,6 +768,7 @@ Item {
           Action { text: tr.t("tabHistory"); focusable: false; bordered: false; selected: root.tab === "history"; onClicked: root.setTab("history") }
           Action { text: tr.t("tabSnippets"); focusable: false; bordered: false; selected: root.tab === "snippets"; onClicked: root.setTab("snippets") }
           Action { text: tr.t("tabFiles"); focusable: false; bordered: false; selected: root.tab === "files"; onClicked: root.setTab("files") }
+          Action { visible: root.tab === "snippets"; text: tr.t("newSnippet"); focusable: false; onClicked: root.addSnippet(null) }
           Icon {
             visible: root.tab === "history"
             iconText: "\u{F0236}"
@@ -1033,7 +1050,7 @@ Item {
           anchors.bottom: parent.bottom
           width: parent.width
           text: tr.t(root.clearing ? "clearConfirm" : root.temporary && !root.pane && root.tab === "history" ? "hintsTemporary" : root.pane === "localsend" ? "hintsLocalsend" : root.pane ? "hintsPane" : root.filterOpen && !search.text ? "filterKeys"
-            : root.tab === "snippets" ? "hintsSnippets" : root.tab === "files" ? "hintsFiles" : root.needsJapanese && root.activeRow && root.activeRow.kind === "image" ? "hintsNoJapanese" : "hints")
+            : root.tab === "snippets" ? (root.managing ? "hintsManage" : "hintsSnippets") : root.tab === "files" ? "hintsFiles" : root.needsJapanese && root.activeRow && root.activeRow.kind === "image" ? "hintsNoJapanese" : "hints")
           font.pixelSize: Style.font.caption
           opacity: 0.55
         }

@@ -7,7 +7,8 @@
   "license": "MIT",
   "description": "Clipboard history with snippets, editing, pins, multi-paste and search inside images",
   "preview": "preview.png",
-  "kinds": ["overlay"],
+  "kinds": ["overlay", "bar-widget"],
   "keepLoaded": true,
-  "entryPoints": { "overlay": "Omapeta.qml" }
+  "entryPoints": { "overlay": "Omapeta.qml", "barWidget": "BarWidget.qml" },
+  "barWidget": { "displayName": "Omapeta", "description": "Edit Omapeta snippets from the bar", "category": "Tools", "allowMultiple": false, "defaultSection": "right" }
 }
