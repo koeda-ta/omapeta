@@ -23,6 +23,10 @@ Omarchy 用のクリップボード履歴パネルです。コピーした文章
 <td width="50%" valign="top"><b>ドラッグして渡す</b><br><img src="https://koeda-ta.github.io/omapeta/readme/drag.gif" alt="履歴のコマンドをつかみ、端末に落とす様子"></td>
 <td width="50%" valign="top"><b>画面の文字を読み取る</b><br><img src="https://koeda-ta.github.io/omapeta/readme/capture.gif" alt="請求書の一部を囲み、写っている文字が履歴に入る様子"></td>
 </tr>
+<tr>
+<td width="50%" valign="top"><b>LocalSend で別の端末へ送る</b><br><img src="https://koeda-ta.github.io/omapeta/readme/localsend.gif" alt="画像を選び、送り先の端末を一覧から選ぶ様子"></td>
+<td width="50%" valign="top"></td>
+</tr>
 </table>
 
 絞り込み、最近のファイル、一時的な履歴など、ほかの機能は[紹介ページ](https://koeda-ta.github.io/omapeta/)で見られます。
@@ -65,7 +69,7 @@ omarchy plugin remove koeda.omapeta
 
 ![Moving through the history, editing a color, and searching by a number inside an image](https://koeda-ta.github.io/omapeta/readme/history-en.gif)
 
-Clipboard history panel for Omarchy. Search your history (including text inside images), edit before pasting, and paste several items at once. The interface follows your Omarchy language (English and Japanese).
+Clipboard history panel for Omarchy. Search your history (including text inside images), edit before pasting, paste several items at once, and send them to another device with LocalSend (needs `localsend-cli`). The interface follows your Omarchy language (English and Japanese).
 
 **[See it in action](https://koeda-ta.github.io/omapeta/en/)**, with install steps and keys. The [detailed notes](docs/details.md#english) cover storage and encryption. Turn off "Record with Omapeta" before removing the plugin, or your history becomes unreadable.
 
