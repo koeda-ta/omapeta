@@ -93,7 +93,7 @@ Rectangle {
       color: root.ink
       font.pixelSize: Style.font.caption
       opacity: 0.65
-      text: root.modelData.folder || (root.info && root.info.title ? root.info.title : "")
+      text: root.info && root.info.title ? root.info.title : ""
     }
     PlainText {
       width: parent.width

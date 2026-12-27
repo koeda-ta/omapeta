@@ -74,6 +74,20 @@ test("定型文を名前とフォルダで探す", () => {
   assert.deepEqual(E.snippetRows(list, "仕事").map(r => r.title), ["挨拶"])
 })
 
+test("定型文をフォルダごとに並べ、見出しを付ける", () => {
+  const item = (id, folder, name) => ({ id, folder, name, type: "text", text: name })
+  const list = [item("1", "", "住所"), item("2", "返信", "了解"), item("3", "仕事", "挨拶"), item("4", "仕事", "締め")]
+  const titles = rows => rows.map(r => r.title)
+  assert.deepEqual(E.snippetFolders(list), ["仕事", "返信"].sort((a, b) => a.localeCompare(b)))
+  const all = E.snippetRows(list, "", "")
+  assert.equal(all[all.length - 1].title, "住所")
+  assert.deepEqual(all.map(r => r.heading).filter(h => h !== null), [...E.snippetFolders(list), ""])
+  assert.deepEqual(titles(E.snippetRows(list, "", "返信")), ["了解"])
+  assert.equal(E.snippetRows(list, "", "返信")[0].heading, null)
+  assert.deepEqual(titles(E.snippetRows(list, "挨拶", "返信")), ["挨拶"])
+  assert.equal(E.snippetRows([item("1", "", "住所")], "", "")[0].heading, null)
+})
+
 test("色を読み取り、形式を変える", () => {
   const C = require("../Colors.js")
   const orange = C.parse("#ff8800")

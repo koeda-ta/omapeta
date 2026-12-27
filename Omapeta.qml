@@ -20,6 +20,9 @@ Item {
   property var rows: []
   property var marks: []
   property var snippets: []
+  // 定型文を絞り込んでいるフォルダ。空ならすべて。
+  property string shownFolder: ""
+  readonly property var folders: Entries.snippetFolders(snippets)
   property var files: []
   property var settings: ({ folders: [], urlInfo: false, doubleCopy: false, record: false, excluded: [], localsend: false })
   // LocalSend で送るもの、見つかった端末、Enter で送る端末。
@@ -81,6 +84,7 @@ Item {
     pane = ""
     tab = "history"
     managing = false
+    shownFolder = ""
     dragging = false
     clearFilter()
     search.text = ""
@@ -149,8 +153,36 @@ Item {
     restart()
   }
 
+  function showFolder(name) {
+    shownFolder = name
+    marks = []
+    restart()
+  }
+
+  // すべてと各フォルダを順に切り替える。
+  function stepFolder(delta) {
+    var choices = [""].concat(folders)
+    showFolder(choices[(choices.indexOf(shownFolder) + delta + choices.length) % choices.length])
+  }
+
+  function newSnippet() {
+    var folder = tab === "snippets" ? shownFolder : ""
+    setTab("snippets")
+    if (folder) showFolder(folder)
+    addSnippet(null)
+  }
+
+  function saveSnippet(snippet) {
+    // 絞り込んだまま別のフォルダに移したときは、移した先を出す。
+    var folder = shownFolder ? snippet.folder.trim().slice(0, 60) : ""
+    storeHelper.submit("snippet-save", snippet)
+    setTab("snippets")
+    if (folder) showFolder(folder)
+  }
+
   function setTab(name) {
     tab = name
+    shownFolder = ""
     marks = []
     clearFilter()
     pane = ""
@@ -206,7 +238,7 @@ Item {
 
   function addSnippet(row) {
     if (row && (row.snippet || row.kind === "file")) return
-    snippetPane.snippet = !row ? { type: "text", text: "" }
+    snippetPane.snippet = !row ? { type: "text", text: "", folder: tab === "snippets" ? shownFolder : "" }
       : row.entry.type === "image" ? { type: "image", path: row.entry.path, mime: row.entry.mime }
       : { type: "text", text: row.entry.text }
     showPane("snippet")
@@ -251,13 +283,32 @@ Item {
     else open("{}")
   }
 
-  // Super + Shift + V が押されるたびに呼ばれる。
-  function hold() {
+  // バーの一覧で選んだ定型文を貼る。入力する所があれば、パネルで入力してもらう。
+  function pasteSnippet(id) {
+    var row = Entries.snippetRows(snippets, "").find(function(item) { return item.snippet.id === id })
+    if (!row) return
+    if (row.entry.type === "text" && Entries.placeholders(row.entry.text).length) {
+      open("{}")
+      setTab("snippets")
+      fillPane.template = row.entry.text
+      showPane("fill")
+    } else {
+      close()
+      pasteHelper.submit("paste", [row.entry])
+    }
+  }
+
+  // Super + Shift + V（定型文は B）が押されるたびに呼ばれる。
+  function hold(name) {
     if (!opened) {
       open("{}")
+      if (name !== "history") setTab(name)
       holding = true
       superHeld = true
       shiftHeld = true
+    } else if (!pane && tab !== name) {
+      cycled = false
+      setTab(name)
     } else if (holding) {
       cycled = true
       step(1)
@@ -287,7 +338,7 @@ Item {
     // ドラッグ中に行を作り直すと、運んでいる内容が失われる。
     if (!opened || dragging) return
     var current = activeRow ? activeRow.key : ""
-    rows = tab === "snippets" ? Entries.snippetRows(snippets, search.text)
+    rows = tab === "snippets" ? Entries.snippetRows(snippets, search.text, shownFolder)
       : tab === "files" ? Entries.fileRows(files, search.text)
       : Entries.rows(history, pins, ocr, search.text, 100, { kind: filterKind, length: filterLength, atMost: filterAtMost })
     var found = rows.findIndex(function(row) { return row.key === current })
@@ -414,6 +465,7 @@ Item {
         rangeAnchor = -1
       }
       else if (search.text) search.text = ""
+      else if (tab === "snippets" && shownFolder) showFolder("")
       else if (filterOpen) { clearFilter(); restart() }
       else close()
     } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
@@ -430,7 +482,11 @@ Item {
     else if (command && event.key === Qt.Key_E) editRow(activeRow)
     else if (command && event.key === Qt.Key_R) openUrl(activeRow)
     else if (command && event.key === Qt.Key_S) addSnippet(activeRow)
-    else if (command && event.key === Qt.Key_N) { setTab("snippets"); addSnippet(null) }
+    else if (command && event.key === Qt.Key_N) newSnippet()
+    // 検索欄が空の間は、← → で定型文のフォルダを切り替える。
+    else if ((event.key === Qt.Key_Left || event.key === Qt.Key_Right) && tab === "snippets" && !pane
+        && folders.length && !search.text && !search.preeditText && !command && !shift)
+      stepFolder(event.key === Qt.Key_Left ? -1 : 1)
     else if (command && event.key === Qt.Key_L) setTemporary(!temporary)
     else if (event.key === Qt.Key_Delete && settings.record && tab === "history" && (shift || search.cursorPosition === search.length)) {
       if (!shift) forget(activeRow)
@@ -457,8 +513,13 @@ Item {
 
   IpcHandler {
     target: "koeda.omapeta"
-    function hold(): void { root.hold() }
+    function hold(): void { root.hold("history") }
+    function holdSnippets(): void { root.hold("snippets") }
     function snippets(): void { root.manageSnippets() }
+    function snippetList(): string {
+      return JSON.stringify(root.snippets.map(function(item) { return { id: item.id, name: item.name, folder: item.folder } }))
+    }
+    function pasteSnippet(id: string): void { root.pasteSnippet(id) }
     function captureText(): void { root.captureText() }
     function pickColor(): void { root.pickColor() }
   }
@@ -512,6 +573,7 @@ Item {
       root.ocr = Entries.parseOcr(JSON.stringify(data.ocr))
       root.readsJapanese = data.readsJapanese !== false
       root.snippets = Entries.parseSnippets(JSON.stringify(data.snippets))
+      if (root.folders.indexOf(root.shownFolder) < 0) root.shownFolder = ""
       root.temporary = data.temporary
       root.rebuild()
       if (root.editNewest) {
@@ -826,7 +888,7 @@ Item {
           Action { text: tr.t("tabHistory"); focusable: false; bordered: false; selected: root.tab === "history"; onClicked: root.setTab("history") }
           Action { text: tr.t("tabSnippets"); focusable: false; bordered: false; selected: root.tab === "snippets"; onClicked: root.setTab("snippets") }
           Action { text: tr.t("tabFiles"); focusable: false; bordered: false; selected: root.tab === "files"; onClicked: root.setTab("files") }
-          Action { visible: root.tab === "snippets"; text: tr.t("newSnippet"); focusable: false; onClicked: root.addSnippet(null) }
+          Action { visible: root.tab === "snippets"; text: tr.t("newSnippet"); focusable: false; onClicked: root.newSnippet() }
           Icon {
             visible: root.tab === "history"
             iconText: "\u{F0236}"
@@ -876,9 +938,28 @@ Item {
           }
         }
 
+        Flow {
+          id: folderBar
+          visible: root.tab === "snippets" && root.folders.length > 0
+          anchors { top: filters.bottom; topMargin: visible ? Style.spacing.sm : 0; left: parent.left; right: parent.right }
+          height: visible ? implicitHeight : 0
+          spacing: Style.space(4)
+          Repeater {
+            model: [""].concat(root.folders)
+            delegate: Action {
+              required property string modelData
+              focusable: false
+              text: modelData || tr.t("filterAll")
+              // 検索中は全部のフォルダから探すので、「すべて」を選んだ形にする。
+              selected: (search.text ? "" : root.shownFolder) === modelData
+              onClicked: { search.text = ""; root.showFolder(modelData); search.forceActiveFocus() }
+            }
+          }
+        }
+
         ListView {
           id: list
-          anchors.top: filters.bottom
+          anchors.top: folderBar.bottom
           anchors.topMargin: Style.spacing.md
           anchors.bottom: hints.top
           anchors.bottomMargin: Style.spacing.md
@@ -895,27 +976,51 @@ Item {
             onWheel: function(event) { Util.wheelScroll(list, event, root.rowHeight * 3) }
           }
 
-          delegate: HistoryRow {
-            id: row
+          delegate: Column {
+            id: item
+            required property int index
+            required property var modelData
+            readonly property bool headed: typeof modelData.heading === "string"
             width: ListView.view.width
-            height: root.expanded ? Style.space(130) : root.rowHeight
-            strings: tr
-            pointer: pointerGate
-            expanded: root.expanded
-            showsOcr: !root.needsJapanese
-            current: index === root.selectedIndex
-            mark: root.markNumber(modelData.key)
-            info: modelData.kind === "url" ? root.urlInfos[modelData.text.trim()] || null : null
-            onHovered: if (!root.pane) root.selectedIndex = index
-            onClicked: function(mouse) {
-              root.selectedIndex = index
-              if (root.pane) root.closePane()
-              else if (mouse.modifiers & Qt.ControlModifier) root.toggleMark(modelData)
-              else root.send("paste", modelData)
+
+            PlainText {
+              visible: item.headed
+              width: parent.width
+              leftPadding: Style.space(12)
+              topPadding: item.index > 0 ? Style.space(10) : 0
+              bottomPadding: Style.space(4)
+              text: item.headed ? "\u{F024B}  " + (item.modelData.heading || tr.t("noFolder")) : ""
+              font.pixelSize: Style.font.caption
+              font.bold: true
+              opacity: 0.6
             }
-            onPinToggled: root.togglePin(modelData)
-            onDragStarted: root.dragging = true
-            onDragEnded: root.close()
+
+            HistoryRow {
+              id: row
+              index: item.index
+              modelData: item.modelData
+              width: parent.width
+              // 定型文は名前で選ぶので、たくさん見えるように詰める。
+              height: root.expanded ? Style.space(130)
+                : modelData.snippet ? Math.max(Style.space(36), Style.font.title + Style.spacing.rowPaddingX * 2) : root.rowHeight
+              strings: tr
+              pointer: pointerGate
+              expanded: root.expanded
+              showsOcr: !root.needsJapanese
+              current: index === root.selectedIndex
+              mark: root.markNumber(modelData.key)
+              info: modelData.kind === "url" ? root.urlInfos[modelData.text.trim()] || null : null
+              onHovered: if (!root.pane) root.selectedIndex = index
+              onClicked: function(mouse) {
+                root.selectedIndex = index
+                if (root.pane) root.closePane()
+                else if (mouse.modifiers & Qt.ControlModifier) root.toggleMark(modelData)
+                else root.send("paste", modelData)
+              }
+              onPinToggled: root.togglePin(modelData)
+              onDragStarted: root.dragging = true
+              onDragEnded: root.close()
+            }
           }
         }
 
@@ -1052,7 +1157,7 @@ Item {
             anchors.fill: parent
             visible: root.pane === "snippet"
             strings: tr
-            onSave: function(snippet) { storeHelper.submit("snippet-save", snippet); root.setTab("snippets") }
+            onSave: function(snippet) { root.saveSnippet(snippet) }
             onRemove: function(snippet) { storeHelper.submit("snippet-delete", snippet); root.setTab("snippets") }
           }
           SettingsPane {

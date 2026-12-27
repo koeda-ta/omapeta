@@ -140,20 +140,33 @@ function rows(history, pins, ocr, query, limit, filter) {
   return out
 }
 
-function snippetRows(snippets, query) {
+// 定型文のあるフォルダ名を、並べる順に返す。
+function snippetFolders(snippets) {
+  return snippets.map(function(snippet) { return snippet.folder })
+    .filter(function(name, index, all) { return name && all.indexOf(name) === index })
+    .sort(function(a, b) { return a.localeCompare(b) })
+}
+
+// フォルダごとに並べ、フォルダのないものは最後に置く。folder を指定しても、検索中は全部から探す。
+// heading は、まとまりの最初の行にだけ入れる見出し（"" はフォルダなし）。
+function snippetRows(snippets, query, folder) {
   var terms = fold(query).split(/\s+/).filter(Boolean)
+  var shown = terms.length ? "" : folder || ""
+  var headed = !shown && snippetFolders(snippets).length > 0
   return snippets.filter(function(snippet) {
+    if (shown && snippet.folder !== shown) return false
     var text = fold([snippet.folder, snippet.name, snippet.text || ""].join("\n"))
     return terms.every(function(term) { return text.indexOf(term) >= 0 })
   }).sort(function(a, b) {
-    return a.folder.localeCompare(b.folder) || a.name.localeCompare(b.name)
-  }).map(function(snippet) {
+    return !a.folder - !b.folder || a.folder.localeCompare(b.folder) || a.name.localeCompare(b.name)
+  }).map(function(snippet, index, sorted) {
     var image = snippet.type === "image"
     return {
       key: "snippet:" + snippet.id,
       entry: image ? { type: "image", path: snippet.path, mime: snippet.mime } : { type: "text", text: snippet.text },
       snippet: snippet, pinned: false, kind: image ? "image" : "text", fileCount: 0,
       title: snippet.name, folder: snippet.folder,
+      heading: headed && (index === 0 || sorted[index - 1].folder !== snippet.folder) ? snippet.folder : null,
       text: image ? "" : snippet.text.slice(0, TEXT_LIMIT), ocrText: "", imagePath: image ? snippet.path : ""
     }
   })
@@ -213,5 +226,5 @@ function markRange(base, rows, anchor, current) {
 
 if (typeof module !== "undefined")
   module.exports = { parseList: parseList, parseOcr: parseOcr, key: key, rows: rows, markRange: markRange, baseName: baseName,
-    snippetRows: snippetRows, parseSnippets: parseSnippets, fileRows: fileRows,
+    snippetRows: snippetRows, snippetFolders: snippetFolders, parseSnippets: parseSnippets, fileRows: fileRows,
     placeholders: placeholders, fill: fill, tidy: tidy }
