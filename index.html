@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Omapeta｜Omarchy 用クリップボード履歴</title>
-<meta name="description" content="コピーした文章や画像を探して、ペタッと貼れる Omarchy 用のクリップボード履歴パネル。画像内の文字検索、定型文、貼る前の編集、まとめて貼り付けに対応。">
+<meta name="description" content="コピーした文章や画像を探して、ペタッと貼れる Omarchy 用のクリップボード履歴パネル。画像内の文字検索、定型文、貼る前の編集、まとめて貼り付け、LocalSend での送信に対応。">
 <link rel="canonical" href="https://koeda-ta.github.io/omapeta/">
 <link rel="alternate" hreflang="ja" href="https://koeda-ta.github.io/omapeta/">
 <link rel="alternate" hreflang="en" href="https://koeda-ta.github.io/omapeta/en/">
@@ -45,14 +45,14 @@
   </div>
 
   <figure class="lead">
-    <div class="shot" data-clip='[{"src":"img/history.mp4","small":false,"start":1.92,"cues":[[1.32,"↓"],[2.72,"↓"],[3.42,"↓"],[4.72,"Super + E"],[6.82,"Esc"],[7.45,""],[10.69,"Esc"]]},{"src":"img/history-s.mp4","small":true,"start":1.92,"cues":[[1.32,"↓"],[2.72,"↓"],[3.42,"↓"],[5.0,""],[8.24,"Esc"]]}]'><picture><source media="(max-width: 46rem)" srcset="img/history-s.webp" width="960" height="1080"><img src="img/history.webp" width="1920" height="1280" alt="Omapeta の画面。左に文章・画像・URL・色の履歴が並び、右に選んだ請求書の画像が大きく表示されている"></picture></div>
+    <div class="shot" data-clip='[{"src":"img/history.mp4","small":false,"start":1.94,"cues":[[1.34,"↓"],[2.74,"↓"],[3.44,"↓"],[4.74,"Super + E"],[6.87,"Esc"],[7.51,""],[10.74,"Esc"]]},{"src":"img/history-s.mp4","small":true,"start":1.94,"cues":[[1.34,"↓"],[2.74,"↓"],[3.44,"↓"],[5.03,""],[8.26,"Esc"]]}]'><picture><source media="(max-width: 46rem)" srcset="img/history-s.webp" width="960" height="1080"><img src="img/history.webp" width="1920" height="1352" alt="Omapeta の画面。左に文章・画像・URL・色の履歴が並び、右に選んだ請求書の画像が大きく表示されている"></picture></div>
     <figcaption>選んだものの中身を、貼る前に大きく確かめられます。実際の画面を録って早送りしたもので、写っている内容はすべて見本です。</figcaption>
   </figure>
 
   <section class="feature">
     <h2>画像の中の文字で探す</h2>
     <p class="intro">スクリーンショットに写った番号や言葉でも見つかります。文字の読み取りは PC の中だけで行います。</p>
-    <div class="shot" data-clip='[{"src":"img/search.mp4","small":false,"start":3.57,"cues":[[0.74,""],[4.37,"Esc"]]},{"src":"img/search-s.mp4","small":true,"start":3.57,"cues":[[0.74,""],[4.37,"Esc"]]}]'><picture><source media="(max-width: 46rem)" srcset="img/search-s.webp" width="960" height="330"><img src="img/search.webp" width="1920" height="810" alt="検索欄に 48213 と入力し、その番号が写った請求書の画像が見つかった画面" loading="lazy"></picture></div>
+    <div class="shot" data-clip='[{"src":"img/search.mp4","small":false,"start":3.59,"cues":[[0.75,""],[4.39,"Esc"]]},{"src":"img/search-s.mp4","small":true,"start":3.59,"cues":[[0.75,""],[4.39,"Esc"]]}]'><picture><source media="(max-width: 46rem)" srcset="img/search-s.webp" width="960" height="330"><img src="img/search.webp" width="1920" height="882" alt="検索欄に 48213 と入力し、その番号が写った請求書の画像が見つかった画面" loading="lazy"></picture></div>
   </section>
 
   <section class="feature side">
@@ -61,7 +61,13 @@
       <p class="intro"><kbd>Shift + ↑ ↓</kbd> で選んだものを、選んだ順に貼ります。文章は改行でつなぎ、画像は 1 枚ずつ貼ります。</p>
       <p class="intro"><kbd>Super + Shift</kbd> を押したまま <kbd>V</kbd> で選び、指を離して貼ることもできます。</p>
     </div>
-    <div class="shot" data-clip='[{"src":"img/multi.mp4","start":2.71,"cues":[[1.01,"Shift + ↓"],[2.01,"Shift + ↓"],[4.21,"Esc"]]}]'><img src="img/multi.webp" width="960" height="700" alt="履歴の 3 件に 1、2、3 と選んだ順の番号が付いた画面" loading="lazy"></div>
+    <div class="shot" data-clip='[{"src":"img/multi.mp4","start":2.72,"cues":[[1.0,"Shift + ↓"],[2.02,"Shift + ↓"],[4.28,"Esc"]]}]'><img src="img/multi.webp" width="960" height="700" alt="履歴の 3 件に 1、2、3 と選んだ順の番号が付いた画面" loading="lazy"></div>
+  </section>
+
+  <section class="feature">
+    <h2>LocalSend で別の端末へ送る</h2>
+    <p class="intro"><kbd>Ctrl + Enter</kbd> か「LocalSend で送る」で、同じネットワークのスマートフォンや PC を一覧にします。選ぶと、文章・画像・ファイルをそのまま送れます。<code>localsend-cli</code> が入っている場合に使えます。</p>
+    <div class="shot" data-clip='[{"src":"img/localsend.mp4","small":false,"start":3.99,"cues":[[1.05,"Ctrl + Enter"],[3.49,"↓"],[4.62,"↓"],[5.74,"↑"],[7.16,"Esc"]]},{"src":"img/localsend-s.mp4","small":true,"start":3.99,"cues":[[1.05,"Ctrl + Enter"],[3.49,"↓"],[4.62,"↓"],[5.74,"↑"],[7.16,"Esc"]]}]'><picture><source media="(max-width: 46rem)" srcset="img/localsend-s.webp" width="958" height="600"><img src="img/localsend.webp" width="1920" height="882" alt="送るものに画像を選び、送り先の端末が一覧に並んだ画面" loading="lazy"></picture></div>
   </section>
 
   <section class="feature">
@@ -70,8 +76,8 @@
     <div class="edits">
       <figure><div class="shot" data-clip='[{"src":"img/image.mp4","start":6.0,"cues":[]}]'><img src="img/image.webp" width="958" height="1080" alt="山の画像の大きさと、PNG・JPEG・WebP・AVIF の形式を選ぶ画面" loading="lazy"></div><figcaption><b>画像</b>　大きさと形式を変えます。矢印や文字の描き込みは omasnap で行います。</figcaption></figure>
       <div>
-        <figure><div class="shot" data-clip='[{"src":"img/color.mp4","start":5.65,"cues":[[3.99,"↓"],[4.91,"↓"]]}]'><img src="img/color.webp" width="958" height="720" alt="色相・彩度・明るさを動かして色を変え、HEX・RGB・HSL・OKLCH から選ぶ画面" loading="lazy"></div><figcaption><b>色</b>　色味を変え、4 つの形式から選んで貼ります。画面の色も拾えます。</figcaption></figure>
-        <figure><div class="shot" data-clip='[{"src":"img/edit.mp4","start":3.55,"cues":[[0.71,""]]}]'><img src="img/edit.webp" width="958" height="400" alt="文章の最後に「よろしくお願いします。」を書き足している画面" loading="lazy"></div><figcaption><b>文章</b>　その場で書き換えます。</figcaption></figure>
+        <figure><div class="shot" data-clip='[{"src":"img/color.mp4","start":5.55,"cues":[[3.89,"↓"],[4.81,"↓"]]}]'><img src="img/color.webp" width="958" height="720" alt="色相・彩度・明るさを動かして色を変え、HEX・RGB・HSL・OKLCH から選ぶ画面" loading="lazy"></div><figcaption><b>色</b>　色味を変え、4 つの形式から選んで貼ります。画面の色も拾えます。</figcaption></figure>
+        <figure><div class="shot" data-clip='[{"src":"img/edit.mp4","start":3.65,"cues":[[0.75,""]]}]'><img src="img/edit.webp" width="958" height="400" alt="文章の最後に「よろしくお願いします。」を書き足している画面" loading="lazy"></div><figcaption><b>文章</b>　その場で書き換えます。</figcaption></figure>
       </div>
     </div>
   </section>
@@ -79,14 +85,14 @@
   <section class="feature">
     <h2>定型文の穴を埋めて貼る</h2>
     <p class="intro">よく使う文章や画像を登録できます。<code>{{宛名}}</code> と書いた所は、貼る前に入力します。日付と時刻は自動で入ります。</p>
-    <div class="shot" data-clip='[{"src":"img/fill.mp4","small":false,"start":5.13,"cues":[[0.98,"↓"],[1.99,"Enter"],[2.62,""],[5.73,"Esc"]]},{"src":"img/fill-s.mp4","small":true,"start":5.13,"cues":[[0.98,"↓"],[1.99,"Enter"],[2.62,""],[5.73,"Esc"]]}]'><picture><source media="(max-width: 46rem)" srcset="img/fill-s.webp" width="958" height="560"><img src="img/fill.webp" width="1920" height="720" alt="定型文の宛名に「山田」と入力し、日付入りの文面ができあがった画面" loading="lazy"></picture></div>
+    <div class="shot" data-clip='[{"src":"img/fill.mp4","small":false,"start":4.72,"cues":[[1.58,"Enter"],[2.21,""],[5.32,"Esc"]]},{"src":"img/fill-s.mp4","small":true,"start":4.72,"cues":[[1.58,"Enter"],[2.21,""],[5.32,"Esc"]]}]'><picture><source media="(max-width: 46rem)" srcset="img/fill-s.webp" width="958" height="560"><img src="img/fill.webp" width="1920" height="792" alt="定型文の宛名に「山田」と入力し、日付入りの文面ができあがった画面" loading="lazy"></picture></div>
   </section>
 
   <section class="feature">
     <h2>すばやく見つける</h2>
     <div class="pair">
-      <figure><div class="shot" data-clip='[{"src":"img/filter.mp4","start":2.78,"cues":[[0.98,"Ctrl + T"],[2.08,"I"],[3.79,"C"],[5.39,"A"],[6.49,"Ctrl + T"]]}]'><img src="img/filter.webp" width="1110" height="694" alt="画像だけに絞り込んだ履歴の画面" loading="lazy"></div><figcaption><b>絞り込み</b>　文章・URL・色・画像・ファイルに分け、文字数でも絞れます。</figcaption></figure>
-      <figure><div class="shot" data-clip='[{"src":"img/files.mp4","start":0.3,"cues":[[0.98,"↓"],[1.88,"↓"],[2.78,"↑"],[3.49,"↑"]]}]'><img src="img/files.webp" width="940" height="588" alt="ダウンロードフォルダの新しいファイルが並んだ画面" loading="lazy"></div><figcaption><b>最近のファイル</b>　登録したフォルダの新しいファイルを、そのまま貼れます。</figcaption></figure>
+      <figure><div class="shot" data-clip='[{"src":"img/filter.mp4","start":2.85,"cues":[[1.02,"Ctrl + T"],[2.15,"I"],[3.85,"C"],[5.48,"A"],[6.58,"Ctrl + T"]]}]'><img src="img/filter.webp" width="1110" height="694" alt="画像だけに絞り込んだ履歴の画面" loading="lazy"></div><figcaption><b>絞り込み</b>　文章・URL・色・画像・ファイルに分け、文字数でも絞れます。</figcaption></figure>
+      <figure><div class="shot" data-clip='[{"src":"img/files.mp4","start":0.3,"cues":[[1.02,"↓"],[1.92,"↓"],[2.85,"↑"],[3.55,"↑"]]}]'><img src="img/files.webp" width="940" height="588" alt="ダウンロードフォルダの新しいファイルが並んだ画面" loading="lazy"></div><figcaption><b>最近のファイル</b>　登録したフォルダの新しいファイルを、そのまま貼れます。</figcaption></figure>
     </div>
   </section>
 
@@ -95,19 +101,19 @@
     <p class="intro">設定で「Omapeta で記録する」をオンにすると、標準のクリップボードに代わって記録し、履歴を暗号化します。次の 2 つも使えます。</p>
     <div class="pair">
       <figure><div class="shot"><img src="img/record.webp" width="958" height="700" alt="暗号化をオンにし、記録しないアプリを選ぶ設定画面" loading="lazy"></div><figcaption><b>残さないアプリ</b>　選んだアプリでのコピーは記録しません。主なパスワード管理アプリは最初から入っています。</figcaption></figure>
-      <figure><div class="shot" data-clip='[{"src":"img/temporary.mp4","start":5.01,"cues":[[1.02,"Ctrl + L"],[5.51,"Ctrl + L"]]}]'><img src="img/temporary.webp" width="940" height="640" alt="普段の履歴を隠し、一時的にコピーした 2 件だけが並んだ画面" loading="lazy"></div><figcaption><b>一時的な履歴</b>　画面を見せるときなどに、普段の履歴を隠して使えます。やめると消えます。</figcaption></figure>
+      <figure><div class="shot" data-clip='[{"src":"img/temporary.mp4","start":5.1,"cues":[[0.98,"Ctrl + L"],[5.6,"Ctrl + L"]]}]'><img src="img/temporary.webp" width="940" height="640" alt="普段の履歴を隠し、一時的にコピーした 2 件だけが並んだ画面" loading="lazy"></div><figcaption><b>一時的な履歴</b>　画面を見せるときなどに、普段の履歴を隠して使えます。やめると消えます。</figcaption></figure>
     </div>
   </section>
 
   <section>
     <h2>ほかにもできること</h2>
     <div class="pair">
-      <figure><div class="shot" data-clip='[{"src":"img/pin.mp4","start":1.59,"cues":[[0.99,"Super + P"],[2.9,"Super + P"]]}]'><img src="img/pin.webp" width="960" height="600" alt="色の項目をピン留めし、一覧の先頭に固定した画面" loading="lazy"></div><figcaption><b>ピン留め</b>　よく使うものを先頭に固定します。元の履歴が消えても残ります。</figcaption></figure>
-      <figure><div class="shot" data-clip='[{"src":"img/drag.mp4","start":4.65,"cues":[]}]'><img src="img/drag.webp" width="960" height="600" alt="履歴からつかんだコマンドを、端末に落とした画面" loading="lazy"></div><figcaption><b>ドラッグで渡す</b>　項目をつかんで、ほかのアプリへ落とせます。</figcaption></figure>
-      <figure><div class="shot" data-clip='[{"src":"img/capture.mp4","start":4.4,"cues":[]}]'><img src="img/capture.webp" width="960" height="600" alt="請求書の画像の一部を囲み、写っている文字を読み取る画面" loading="lazy"></div><figcaption><b>画面の文字を読み取る</b>　選んだ範囲の文字をコピーします。</figcaption></figure>
-      <figure><div class="shot" data-clip='[{"src":"img/url.mp4","start":4.95,"cues":[[0.99,"↓"],[1.79,"↓"]]}]'><img src="img/url.webp" width="958" height="600" alt="選んだ URL のページのタイトルと説明が表示された画面" loading="lazy"></div><figcaption><b>URL の中身を確かめる</b>　ページのタイトルと説明を表示します。設定でオンにしたときだけ接続します。</figcaption></figure>
-      <figure><div class="shot" data-clip='[{"src":"img/double.mp4","start":3.5,"cues":[[0.98,"Ctrl + C"],[1.54,"Ctrl + C"]]}]'><img src="img/double.webp" width="958" height="600" alt="エディタで 2 回コピーした文章が、編集画面に開いた画面" loading="lazy"></div><figcaption><b>2 回コピーで編集</b>　同じ内容を続けて 2 回コピーすると、編集画面が開きます。設定でオンにして使います。</figcaption></figure>
-      <figure><div class="shot" data-clip='[{"src":"img/enlarge.mp4","start":1.88,"cues":[[0.98,"Space"],[3.18,"Space"]]}]'><img src="img/enlarge.webp" width="1280" height="800" alt="パネルを画面いっぱいに拡大した画面" loading="lazy"></div><figcaption><b>拡大表示</b>　検索欄が空のとき <kbd>Space</kbd> で、大きく表示します。</figcaption></figure>
+      <figure><div class="shot" data-clip='[{"src":"img/pin.mp4","start":1.58,"cues":[[0.98,"Super + P"],[2.9,"Super + P"]]}]'><img src="img/pin.webp" width="960" height="600" alt="色の項目をピン留めし、一覧の先頭に固定した画面" loading="lazy"></div><figcaption><b>ピン留め</b>　よく使うものを先頭に固定します。元の履歴が消えても残ります。</figcaption></figure>
+      <figure><div class="shot" data-clip='[{"src":"img/drag.mp4","start":4.7,"cues":[]}]'><img src="img/drag.webp" width="960" height="720" alt="履歴からつかんだコマンドを、端末に落とした画面" loading="lazy"></div><figcaption><b>ドラッグで渡す</b>　項目をつかんで、ほかのアプリへ落とせます。</figcaption></figure>
+      <figure><div class="shot" data-clip='[{"src":"img/capture.mp4","start":4.4,"cues":[]}]'><img src="img/capture.webp" width="960" height="676" alt="請求書の画像の一部を囲み、写っている文字を読み取る画面" loading="lazy"></div><figcaption><b>画面の文字を読み取る</b>　選んだ範囲の文字をコピーします。</figcaption></figure>
+      <figure><div class="shot" data-clip='[{"src":"img/url.mp4","start":5.05,"cues":[[1.03,"↓"],[1.84,"↓"]]}]'><img src="img/url.webp" width="958" height="672" alt="選んだ URL のページのタイトルと説明が表示された画面" loading="lazy"></div><figcaption><b>URL の中身を確かめる</b>　ページのタイトルと説明を表示します。設定でオンにしたときだけ接続します。</figcaption></figure>
+      <figure><div class="shot" data-clip='[{"src":"img/double.mp4","start":3.65,"cues":[[1.02,"Ctrl + C"],[1.42,"Ctrl + C"]]}]'><img src="img/double.webp" width="958" height="672" alt="エディタで 2 回コピーした文章が、編集画面に開いた画面" loading="lazy"></div><figcaption><b>2 回コピーで編集</b>　同じ内容を続けて 2 回コピーすると、編集画面が開きます。設定でオンにして使います。</figcaption></figure>
+      <figure><div class="shot" data-clip='[{"src":"img/enlarge.mp4","start":1.93,"cues":[[1.03,"Space"],[3.26,"Space"]]}]'><img src="img/enlarge.webp" width="1280" height="800" alt="パネルを画面いっぱいに拡大した画面" loading="lazy"></div><figcaption><b>拡大表示</b>　検索欄が空のとき <kbd>Space</kbd> で、大きく表示します。</figcaption></figure>
     </div>
   </section>
 
@@ -118,6 +124,7 @@
       <tr><th scope="row"><kbd>↑</kbd> <kbd>↓</kbd></th><td>移動</td></tr>
       <tr><th scope="row"><kbd>Enter</kbd></th><td>貼り付け</td></tr>
       <tr><th scope="row"><kbd>Shift + Enter</kbd></th><td>コピーだけする</td></tr>
+      <tr><th scope="row"><kbd>Ctrl + Enter</kbd></th><td>LocalSend で送る</td></tr>
       <tr><th scope="row"><kbd>Shift + ↑ ↓</kbd></th><td>複数選択</td></tr>
       <tr><th scope="row"><kbd>Super + P</kbd></th><td>ピン留め・解除</td></tr>
       <tr><th scope="row"><kbd>Super + E</kbd></th><td>編集</td></tr>
@@ -148,7 +155,7 @@
     <ul class="know">
       <li>まだ初期の版です。日本語入力の変換と、複数の画像を続けて貼る動作は、十分に試せていません。画像内の文字は、読み落とすことがあります。</li>
       <li>ピン留め、定型文、画像から読み取った文字は、自分だけが読める権限で保存します。最初の設定では暗号化しません。</li>
-      <li>最初の設定では、外部への通信はしません。URL の情報表示をオンにすると、選んだ URL に接続します。</li>
+      <li>最初の設定では、外部への通信はしません。URL の情報表示をオンにすると、選んだ URL に接続します。「LocalSend で送る」を押すと、同じネットワークの端末を探し、選んだ端末へ送ります。</li>
       <li>暗号化の鍵はデスクトップの鍵束に置きます。あなたの権限で動くほかのプログラムからは守れません。守れる範囲は<a href="https://github.com/koeda-ta/omapeta/blob/main/docs/details.md#omapeta-で記録する">詳しい説明</a>にあります。</li>
       <li>暗号化をオンにしたまま削除すると、履歴が読めなくなります。先にオフにしてください。</li>
       <li>Omarchy のプラグインは制限なしで動きます。入れる前に<a href="https://github.com/koeda-ta/omapeta">コード</a>を確かめてください。</li>
